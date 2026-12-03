@@ -168,7 +168,7 @@ function CalendarPage() {
           </span>
         </label>
         {!done && (
-          <Button variant="ghost" size="icon-xs" className="text-muted-foreground md:opacity-0 md:group-hover/item:opacity-100 md:focus-visible:opacity-100" onClick={() => setEditing(editing === task.id ? null : task.id)}
+          <Button variant="ghost" size="icon-xs" className="text-muted-foreground pointer-fine:opacity-0 pointer-fine:group-hover/item:opacity-100 pointer-fine:focus-visible:opacity-100" onClick={() => setEditing(editing === task.id ? null : task.id)}
             aria-expanded={editing === task.id} aria-label={t('calendar.blockEdit', { title: task.title })} title={t('calendar.blockEditTitle')}>
             <Clock3 aria-hidden="true" />
           </Button>
@@ -261,7 +261,7 @@ function CalendarPage() {
                   onDrop={(e) => { e.preventDefault(); drop(day) }}
                 >
                   <h2 className="flex items-baseline gap-2" aria-label={isToday ? `${formatDay(day, 'full', locale)}, ${t('common.today')}` : formatDay(day, 'full', locale)}>
-                    <span className={cn('font-mono text-[0.6875rem] tracking-wider uppercase', isToday ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true">{weekdayShort(day)}</span>
+                    <span className={cn('text-xs font-medium capitalize', isToday ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true">{weekdayShort(day)}</span>
                     <span className={cn('font-mono text-xl font-semibold tabular-nums', isToday && 'text-primary', day < today && 'text-muted-foreground')} aria-hidden="true">{parseDay(day).getDate()}</span>
                   </h2>
 
@@ -276,7 +276,7 @@ function CalendarPage() {
                       </li>
                     ))}
                     {dayTasks.map(renderTask)}
-                    {dayExams.length === 0 && dayTasks.length === 0 && <li className="text-xs text-muted-foreground/70">{t('calendar.free')}</li>}
+                    {dayExams.length === 0 && dayTasks.length === 0 && <li className="text-xs text-muted-foreground">{t('calendar.free')}</li>}
                   </ul>
 
                   {/* Nei giorni passati non si aggiungono task: resta solo quanto hai studiato. */}
@@ -291,7 +291,7 @@ function CalendarPage() {
                     />
                   </form>}
 
-                  <p className={cn('flex items-center gap-1.5 font-mono text-[0.6875rem] tabular-nums', day < today && 'mt-auto', minutes ? 'text-foreground' : 'text-muted-foreground/70')}>
+                  <p className={cn('flex items-center gap-1.5 text-xs tabular-nums', day < today && 'mt-auto', minutes ? 'text-foreground' : 'text-muted-foreground')}>
                     <span className={cn('size-2 rounded-sm', HEAT[heatLevel(minutes)] || 'bg-muted')} aria-hidden="true" />
                     {minutes ? t('calendar.studiedValue', { value: formatMinutes(minutes) }) : t('calendar.notStudied')}
                   </p>
@@ -303,7 +303,7 @@ function CalendarPage() {
       ) : (
         <Card className="gap-0 py-0">
           <div className="grid grid-cols-7 border-b bg-muted/30" aria-hidden="true">
-            {weekDays.map((day) => <span key={day} className="px-2 py-2 text-center font-mono text-[0.6875rem] tracking-wider text-muted-foreground uppercase">{weekdayShort(day)}</span>)}
+            {weekDays.map((day) => <span key={day} className="px-2 py-2 text-center text-xs font-medium capitalize text-muted-foreground uppercase">{weekdayShort(day)}</span>)}
           </div>
           <ol className="grid grid-cols-7 gap-px bg-border">
             {days.map((day) => {

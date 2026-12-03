@@ -93,7 +93,9 @@ export function weeklyReview<T extends ReviewTask>(tasks: T[], sessions: Session
   const to = addDays(from, 6)
   const prevFrom = addDays(from, -7)
   const inWeek = (d: string | null) => d !== null && d >= from && d <= to
-  const inPrev = (d: string) => d >= prevFrom && d < from
+  // Stessi giorni della settimana prima: giovedì si confronta con lun–gio, non con la settimana intera.
+  const prevTo = addDays(today < from ? from : today > to ? to : today, -7)
+  const inPrev = (d: string) => d >= prevFrom && d <= prevTo
   const planned = tasks.filter((t) => inWeek(t.due_date))
   const sum = (list: SessionLike[]) => list.reduce((total, s) => total + s.duration_minutes, 0)
   const week = sessions.filter((s) => inWeek(s.studied_on))

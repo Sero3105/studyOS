@@ -59,7 +59,7 @@ function Sidebar() {
         </SidebarMenu>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip={t('nav.newSession')} className="bg-primary font-medium text-primary-foreground hover:bg-primary/85 hover:text-primary-foreground active:bg-primary/85 active:text-primary-foreground">
+            <SidebarMenuButton asChild tooltip={t('nav.newSession')} className="border border-sidebar-border bg-sidebar-accent font-medium [&_svg]:text-primary">
               <Link to="/timer" onClick={close}>
                 <Play aria-hidden="true" />
                 <span>{t('nav.newSession')}</span>
@@ -72,7 +72,7 @@ function Sidebar() {
       <SidebarContent>
         {navGroups.map((group, index) => (
           <SidebarGroup key={group.titleKey ?? index}>
-            {group.titleKey && <SidebarGroupLabel className="font-mono text-[0.6875rem] tracking-wider uppercase">{t(group.titleKey)}</SidebarGroupLabel>}
+            {group.titleKey && <SidebarGroupLabel>{t(group.titleKey)}</SidebarGroupLabel>}
             <SidebarGroupContent>
               <SidebarMenu>
                 {group.items.map(({ to, labelKey, icon: Icon }) => (

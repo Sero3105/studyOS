@@ -14,7 +14,8 @@ import { useLanguage } from '../../i18n/useLanguage'
  * statistiche (`detailed`) aggiunge esami superati, lodi ed esami da sostenere.
  */
 function RecordBook({ exams, detailed = false }: { exams: Exam[]; detailed?: boolean }) {
-  const { t } = useLanguage()
+  const { t, locale } = useLanguage()
+  const fixed = (value: number, digits: number) => value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
   const grades = gradeSummary(exams)
   const trend = gradeTrend(exams)
   if (grades.count === 0) return null
@@ -29,9 +30,9 @@ function RecordBook({ exams, detailed = false }: { exams: Exam[]; detailed?: boo
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         <Figures items={[
-          { label: t('exams.weightedAverage'), value: grades.cfu ? grades.weightedAverage.toFixed(2) : '—' },
-          { label: t('exams.average'), value: grades.average.toFixed(2) },
-          { label: t('exams.graduationBase'), value: grades.cfu ? `${grades.graduationBase.toFixed(1)}/110` : '—' },
+          { label: t('exams.weightedAverage'), value: grades.cfu ? fixed(grades.weightedAverage, 2) : '—' },
+          { label: t('exams.average'), value: fixed(grades.average, 2) },
+          { label: t('exams.graduationBase'), value: grades.cfu ? `${fixed(grades.graduationBase, 1)}/110` : '—' },
           { label: t('exams.cfuTotal'), value: <>{examsCfu(passed)}<span className="text-base text-muted-foreground">/{examsCfu(exams)}</span></> },
           ...(detailed ? [
             { label: t('exams.passedCount'), value: passed.length },

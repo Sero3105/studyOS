@@ -32,11 +32,10 @@ function TodayOverview({ stats, onStartSession }: TodayOverviewProps) {
 
   return (
     <Card className="relative" aria-labelledby="today-title">
-      <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-24 size-64 rounded-full bg-primary/10 blur-3xl" />
       <CardContent className="relative grid gap-8 md:grid-cols-[1fr_auto]">
         <div className="flex min-w-0 flex-col gap-6">
           <div className="flex flex-col gap-2">
-            <h2 id="today-title" className="font-mono text-xs tracking-wider text-muted-foreground uppercase">{t('dashboard.studiedToday')}</h2>
+            <h2 id="today-title" className="text-xs font-medium text-muted-foreground">{t('dashboard.studiedToday')}</h2>
             <p className="font-mono text-6xl font-semibold tracking-tighter tabular-nums md:text-7xl">
               {hours > 0 && <>{hours}<span className="ml-1 text-2xl tracking-normal text-muted-foreground">h</span> </>}
               {hours > 0 ? String(minutes).padStart(2, '0') : minutes}
@@ -80,7 +79,7 @@ function TodayOverview({ stats, onStartSession }: TodayOverviewProps) {
           {figures.map((figure) => (
             <div key={figure.label} className="flex flex-col gap-1 bg-card p-3 md:p-4">
               <dt className="text-xs text-muted-foreground">{figure.label}</dt>
-              <dd className="font-mono text-lg font-semibold tabular-nums md:text-xl">{figure.value}</dd>
+              <dd className="font-mono text-lg font-semibold whitespace-nowrap tabular-nums md:text-xl">{figure.value}</dd>
             </div>
           ))}
         </dl>

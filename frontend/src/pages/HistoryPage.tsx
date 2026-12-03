@@ -186,7 +186,7 @@ function HistoryPage() {
           <span className="truncate text-sm font-medium">{subjectName(session.subject_id)}{topic ? ` / ${topic}` : ''}</span>
           {meta && <span className="line-clamp-2 text-xs text-muted-foreground">{meta}</span>}
         </span>
-        <span className="flex items-center gap-0.5 md:opacity-0 md:transition-opacity md:group-focus-within/session:opacity-100 md:group-hover/session:opacity-100">
+        <span className="flex items-center gap-0.5 pointer-fine:opacity-0 pointer-fine:transition-opacity pointer-fine:group-focus-within/session:opacity-100 pointer-fine:group-hover/session:opacity-100">
           <Button variant="ghost" size="icon-sm" onClick={() => setEditingId(session.id)} aria-label={t('history.editSession')} title={t('history.editSession')}>
             <Pencil aria-hidden="true" />
           </Button>

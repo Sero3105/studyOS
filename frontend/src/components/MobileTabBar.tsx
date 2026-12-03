@@ -10,7 +10,7 @@ function MobileTabBar() {
   const { t } = useLanguage()
   const { setOpenMobile } = useSidebar()
   const tabs = mobileTabs.map((to) => navItems.find((item) => item.to === to)!)
-  const tabClass = 'flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium text-muted-foreground transition-colors outline-none focus-visible:text-foreground [&_svg]:size-5'
+  const tabClass = 'flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium text-muted-foreground transition-colors outline-none focus-visible:bg-muted focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset [&_svg]:size-5'
 
   return (
     <nav aria-label={t('nav.main')} className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">

@@ -32,7 +32,7 @@ function WeekChart({ daily, tall = false, labelFor, valueFor, describe }: WeekCh
         const isToday = index === daily.length - 1
         return (
           <div className="group flex h-full min-w-0 flex-col items-center gap-1.5" key={day.date} aria-hidden="true" title={text(day)}>
-            <span className="h-4 font-mono text-[0.6875rem] text-muted-foreground tabular-nums">{day.minutes > 0 ? (valueFor ? valueFor(day.minutes) : day.minutes) : ''}</span>
+            <span className="h-4 font-mono text-[0.6875rem] text-muted-foreground tabular-nums">{day.minutes > 0 ? (valueFor ? valueFor(day.minutes) : `${day.minutes}′`) : ''}</span>
             <span className="relative flex w-full flex-1 items-end overflow-hidden rounded-sm bg-muted/60">
               <span
                 className={cn('w-full rounded-sm transition-[height] duration-500 ease-out', isToday ? 'bg-primary' : 'bg-foreground/25 group-hover:bg-foreground/40')}

@@ -175,7 +175,7 @@ function PlannerPage() {
   const doneTasks = sortTasks(shown.filter((t) => t.status === 'done'))
   const overdueCount = openTasks.filter((t) => t.due_date && daysUntil(t.due_date) < 0).length
 
-  const reveal = 'md:opacity-0 md:transition-opacity md:group-hover/task:opacity-100 md:group-focus-within/task:opacity-100'
+  const reveal = 'pointer-fine:opacity-0 pointer-fine:transition-opacity pointer-fine:group-hover/task:opacity-100 pointer-fine:group-focus-within/task:opacity-100'
 
   const renderTask = (task: Task) => {
     const days = task.due_date ? daysUntil(task.due_date) : null
@@ -275,13 +275,13 @@ function PlannerPage() {
                     maxLength={200}
                     placeholder={t('planner.titlePlaceholder')}
                   />
-                  <div className="grid grid-cols-2 gap-2 md:flex">
+                  <div className="grid gap-2 min-[400px]:grid-cols-2 md:flex">
                     <DatePicker className="md:w-44" value={dueDate} onChange={setDueDate} placeholder={t('planner.dueDate')} aria-label={t('planner.dueDate')} />
                     <NativeSelect className="w-full md:w-36" value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)} aria-label={t('planner.priority')}>
                       {(Object.keys(priorityKeys) as TaskPriority[]).map((v) => <NativeSelectOption key={v} value={v}>{t('planner.priorityOption', { label: t(priorityKeys[v]).toLowerCase() })}</NativeSelectOption>)}
                     </NativeSelect>
                   </div>
-                  <Button type="submit" disabled={saving || !title.trim() || (repeat === 'weekly' && weekdays.length === 0)}>
+                  <Button type="submit" disabled={saving || (repeat === 'weekly' && weekdays.length === 0)}>
                     {saving ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" aria-hidden="true" />} {t('common.add')}
                   </Button>
                 </div>
@@ -382,7 +382,7 @@ function PlannerPage() {
                 <Card className="gap-0 py-0">
                   {visibleGroups.map((group) => (
                     <div className="border-b last:border-b-0" key={group.id}>
-                      <h2 className={cn('flex items-center gap-2 bg-muted/30 px-4 py-2 font-mono text-[0.6875rem] tracking-wider uppercase md:px-5', group.id === 'overdue' ? 'text-destructive' : 'text-muted-foreground')}>
+                      <h2 className={cn('flex items-center gap-2 bg-muted/30 px-4 py-2 text-xs font-medium md:px-5', group.id === 'overdue' ? 'text-destructive' : 'text-muted-foreground')}>
                         {t(group.titleKey)} <span className="tabular-nums">{group.items.length}</span>
                       </h2>
                       {/* Un piano d'esame crea decine di task: i gruppi lunghi mostrano i primi 10, il resto a richiesta. */}

@@ -134,7 +134,7 @@ function MistakesPanel({ subjects, cards, onCardCreated }: { subjects: Subject[]
                           {hasCard(m)
                             ? <Badge variant="success">{t('mistakes.inCards')}</Badge>
                             : <Button variant="outline" size="xs" onClick={() => void toCard(m)}><Layers data-icon="inline-start" aria-hidden="true" /> {t('mistakes.toCard')}</Button>}
-                          <span className="md:opacity-0 md:transition-opacity md:group-focus-within/mistake:opacity-100 md:group-hover/mistake:opacity-100"><DeleteButton label={t('mistakes.delete')} onDelete={() => remove(m)} /></span>
+                          <span className="pointer-fine:opacity-0 pointer-fine:transition-opacity pointer-fine:group-focus-within/mistake:opacity-100 pointer-fine:group-hover/mistake:opacity-100"><DeleteButton label={t('mistakes.delete')} onDelete={() => remove(m)} /></span>
                         </span>
                       </li>
                     ))}

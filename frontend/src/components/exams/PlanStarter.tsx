@@ -261,7 +261,7 @@ function PlanStarter({ exam, topicsKey, onPlan, onSave }: {
 function PrefGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-4 border-t border-primary/10 pt-4 first:border-t-0 first:pt-0">
-      <h4 className="font-mono text-[0.6875rem] tracking-wider text-muted-foreground uppercase">{title}</h4>
+      <h4 className="text-xs font-medium text-muted-foreground">{title}</h4>
       {children}
     </section>
   )

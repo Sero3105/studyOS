@@ -57,7 +57,7 @@ function SubjectExam({ exams, readiness, coverage, onAdd, onEdit, onDelete, onPl
               return (
                 <div className={cn('flex w-16 shrink-0 flex-col items-center rounded-lg border bg-card py-2', urgencyClass(days))}>
                   <span className="font-mono text-2xl leading-none font-semibold tabular-nums">{days === 0 ? '!' : days}</span>
-                  <span className="mt-1 text-[0.625rem] text-muted-foreground uppercase">{days === 0 ? t('common.today') : days === 1 ? t('dashboard.day') : t('dashboard.days')}</span>
+                  <span className="mt-1 text-[0.6875rem] text-muted-foreground">{days === 0 ? t('common.today') : days === 1 ? t('dashboard.day') : t('dashboard.days')}</span>
                 </div>
               )
             })() : (
@@ -66,7 +66,7 @@ function SubjectExam({ exams, readiness, coverage, onAdd, onEdit, onDelete, onPl
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-col">
-                  <span className="font-mono text-[0.6875rem] tracking-wider text-muted-foreground uppercase">{t('subjects.examSection')}</span>
+                  <span className="text-xs font-medium text-muted-foreground">{t('subjects.examSection')}</span>
                   <span className="truncate text-sm font-medium">{active.title}</span>
                 </div>
                 <ExamActions exam={active} onEdit={onEdit} onDelete={onDelete} />

@@ -40,7 +40,7 @@ function UpcomingExams({ exams }: { exams: DatedExam[] }) {
                     ) : (
                       <>
                         <span className="font-mono text-lg leading-none font-semibold tabular-nums">{days}</span>
-                        <span className="text-[0.625rem] text-muted-foreground uppercase">{days === 1 ? t('dashboard.day') : t('dashboard.days')}</span>
+                        <span className="text-[0.6875rem] text-muted-foreground">{days === 1 ? t('dashboard.day') : t('dashboard.days')}</span>
                       </>
                     )}
                   </span>

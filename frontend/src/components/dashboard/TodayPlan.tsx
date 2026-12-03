@@ -77,10 +77,10 @@ function TodayPlan() {
                 <li className="flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-muted/50" key={s.kind === 'cards' ? 'cards' : s.kind === 'exam' ? `exam-${s.topic.id}` : `task-${s.task.id}`}>
                   <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted [&_svg]:size-4', ICON_TONE[s.kind])} aria-hidden="true"><Icon /></span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate text-sm font-medium">{title}</span>
-                    <span className={cn('flex min-w-0 items-center gap-1.5 text-xs', late ? 'text-destructive' : 'text-muted-foreground')}>
-                      {subject && <SubjectDot subject={subject} />}
-                      <span className="truncate">{subject ? `${subject.name} · ${meta}` : meta}</span>
+                    <span className="text-sm font-medium break-words">{title}</span>
+                    <span className={cn('flex min-w-0 items-start gap-1.5 text-xs', late ? 'text-destructive' : 'text-muted-foreground')}>
+                      {subject && <SubjectDot subject={subject} className="mt-1" />}
+                      <span className="min-w-0">{subject ? `${subject.name} · ${meta}` : meta}</span>
                     </span>
                   </span>
                   <Button variant="secondary" size="sm" onClick={() => start(s)}

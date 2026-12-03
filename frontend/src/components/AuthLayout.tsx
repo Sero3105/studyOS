@@ -29,11 +29,6 @@ function AuthLayout({ title, description, children }: AuthLayoutProps) {
         aria-label="StudyOS"
         className="relative hidden flex-col justify-between overflow-hidden border-r bg-sidebar p-12 lg:flex"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-size-[48px_48px] mask-[radial-gradient(ellipse_at_30%_40%,black_20%,transparent_75%)]"
-        />
-        <div aria-hidden="true" className="pointer-events-none absolute -top-40 -left-40 size-[480px] rounded-full bg-primary/10 blur-3xl" />
         <div className="relative flex items-center gap-2.5 text-lg font-semibold tracking-tight">
           <BrandMark className="size-9" />
           StudyOS
@@ -51,7 +46,7 @@ function AuthLayout({ title, description, children }: AuthLayoutProps) {
             ))}
           </ul>
         </div>
-        <p className="relative font-mono text-xs tracking-wider text-muted-foreground uppercase">Focus · Plan · Review</p>
+        <p className="relative text-xs text-muted-foreground">Focus · Plan · Review</p>
       </section>
 
       <section className="flex items-center justify-center px-4 py-12 sm:px-8" aria-labelledby="auth-title">

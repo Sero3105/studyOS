@@ -59,6 +59,7 @@ test('weekly review compares with last week and finds overdue tasks', () => {
     { studied_on: '2026-10-27', duration_minutes: 40, subject_id: 1 },
     { studied_on: '2026-10-20', duration_minutes: 25, subject_id: 1 },
     { studied_on: '2026-10-21', duration_minutes: 30, subject_id: 2 },
+    { studied_on: '2026-10-24', duration_minutes: 60, subject_id: 2 }, // sabato scorso: oltre i giorni di questa settimana, fuori dal confronto
   ]
   const r = weeklyReview(tasks, sessions, [{ id: 1, name: 'Analisi' }, { id: 2, name: 'Reti' }], '2026-10-29')
   assert.deepEqual([r.from, r.to, r.planned, r.done, r.skipped, r.minutes, r.previousMinutes], ['2026-10-26', '2026-11-01', 3, 1, 1, 40, 55])

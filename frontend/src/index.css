@@ -73,7 +73,7 @@
   --card-foreground: oklch(0.16 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.16 0 0);
-  --primary: oklch(0.52 0.14 132);
+  --primary: oklch(0.46 0.13 132);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.955 0 0);
   --secondary-foreground: oklch(0.2 0 0);
@@ -87,7 +87,7 @@
   --info: oklch(0.52 0.1 205);
   --border: oklch(0.9 0 0);
   --input: oklch(0.88 0 0);
-  --ring: oklch(0.52 0.14 132);
+  --ring: oklch(0.46 0.13 132);
   --chart-1: oklch(0.55 0.15 132);
   --chart-2: oklch(0.55 0.1 205);
   --chart-3: oklch(0.6 0.16 50);
@@ -95,12 +95,12 @@
   --chart-5: oklch(0.55 0 0);
   --sidebar: oklch(0.97 0 0);
   --sidebar-foreground: oklch(0.2 0 0);
-  --sidebar-primary: oklch(0.52 0.14 132);
+  --sidebar-primary: oklch(0.46 0.13 132);
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: oklch(0.93 0 0);
   --sidebar-accent-foreground: oklch(0.16 0 0);
   --sidebar-border: oklch(0.9 0 0);
-  --sidebar-ring: oklch(0.52 0.14 132);
+  --sidebar-ring: oklch(0.46 0.13 132);
   --subject-yellow: oklch(0.58 0.12 95);
   --subject-green: oklch(0.52 0.13 150);
   --subject-teal: oklch(0.52 0.09 185);
@@ -162,7 +162,8 @@
     @apply border-border outline-ring/50;
   }
   html {
-    @apply font-sans antialiased;
+    /* La barra in alto (e la tab bar su mobile) non coprono mai l'elemento a fuoco o l'ancora. */
+    @apply font-sans antialiased scroll-pt-18 max-md:scroll-pb-20;
     color-scheme: light;
     /* Tocchi rapidi senza il ritardo del doppio tocco; niente lampo grigio: gli stati attivi li disegnano i componenti. */
     touch-action: manipulation;
@@ -184,7 +185,10 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;
+      /* Senza questo un'animazione infinita (pulse, spin) ripartirebbe ogni frame e sfarfallerebbe. */
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
   }
 }

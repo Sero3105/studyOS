@@ -216,10 +216,9 @@ function CardsPage() {
             </Card>
           ) : (
             <Card aria-labelledby="card-today-title" className="relative">
-              <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-24 size-64 rounded-full bg-primary/8 blur-3xl" />
               <CardContent className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-col gap-1">
-                  <h2 id="card-today-title" className="font-mono text-xs tracking-wider text-muted-foreground uppercase">{t('cards.todayTitle')}</h2>
+                  <h2 id="card-today-title" className="text-xs font-medium text-muted-foreground">{t('cards.todayTitle')}</h2>
                   <p className="font-mono text-6xl font-semibold tracking-tighter tabular-nums">{due.length}</p>
                   <p className="text-sm text-muted-foreground">
                     {due.length ? t('cards.todayDue') : cards.length ? (nextDue ? t('cards.todayNone', { when: relativeDay(nextDue, locale).toLowerCase() }) : t('cards.allDone')) : t('cards.todayEmpty')}
@@ -307,7 +306,7 @@ function CardsPage() {
                               {card.due_date <= todayIso()
                                 ? <Badge variant="accent">{t('cards.dueNow')}</Badge>
                                 : <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">{relativeDay(card.due_date, locale)}</span>}
-                              <span className="md:opacity-0 md:transition-opacity md:group-focus-within/card:opacity-100 md:group-hover/card:opacity-100">
+                              <span className="pointer-fine:opacity-0 pointer-fine:transition-opacity pointer-fine:group-focus-within/card:opacity-100 pointer-fine:group-hover/card:opacity-100">
                                 <DeleteButton label={t('cards.delete')} onDelete={() => remove(card)} />
                               </span>
                             </li>

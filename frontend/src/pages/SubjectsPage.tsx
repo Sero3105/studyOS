@@ -268,7 +268,7 @@ function SubjectsPage() {
   }
 
   const newSubjectButton = (
-    <Button onClick={() => setExamDialog({ mode: 'new' })}>
+    <Button variant="outline" onClick={() => setExamDialog({ mode: 'new' })}>
       <Plus data-icon="inline-start" aria-hidden="true" /> {t('subjects.newSubject')}
     </Button>
   )
@@ -283,7 +283,7 @@ function SubjectsPage() {
     return <span className={cn('ml-auto shrink-0 font-mono text-xs whitespace-nowrap tabular-nums', urgencyClass(days) || 'text-muted-foreground')}>{days === 0 ? t('common.today') : `${days} g`}</span>
   }
 
-  const reveal = 'md:opacity-0 md:transition-opacity md:group-hover/topic:opacity-100 md:group-focus-within/topic:opacity-100'
+  const reveal = 'pointer-fine:opacity-0 pointer-fine:transition-opacity pointer-fine:group-hover/topic:opacity-100 pointer-fine:group-focus-within/topic:opacity-100'
 
   return (
     <div className="flex flex-col gap-8">
@@ -321,7 +321,7 @@ function SubjectsPage() {
         <div className="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
           <Card size="sm" className="lg:sticky lg:top-20">
             <CardHeader>
-              <CardTitle><h2 id="subject-index-title" className="font-mono text-xs font-normal tracking-wider text-muted-foreground uppercase">
+              <CardTitle><h2 id="subject-index-title" className="text-xs font-medium text-muted-foreground">
                 {shown.length} {shown.length === 1 ? t('subjects.countOne') : t('subjects.countMany')}
               </h2></CardTitle>
             </CardHeader>
@@ -379,7 +379,7 @@ function SubjectsPage() {
                 <CardTitle>
                   <h2 id="subject-detail-title" className="flex items-center gap-2.5 text-xl font-semibold tracking-tight"><SubjectDot subject={selected} className="size-2.5" />{selected.name}</h2>
                 </CardTitle>
-                <CardDescription className="font-mono text-xs tabular-nums">
+                <CardDescription className="text-xs tabular-nums">
                   {t('subjects.topicsCompleted', { done: selected.topics.filter((x) => x.completed).length, total: selected.topics.length })}
                   {minutesBySubject[selected.id] ? t('subjects.studiedSuffix', { value: formatMinutes(minutesBySubject[selected.id]) }) : ''}
                 </CardDescription>

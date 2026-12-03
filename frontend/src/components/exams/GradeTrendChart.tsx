@@ -34,11 +34,11 @@ function TrendTooltip({ active, payload }: { active?: boolean; payload?: Readonl
       <span className="font-mono tabular-nums">{t('exams.trendTooltip', { grade: `${row.grade}${row.honors ? 'L' : ''}`, cfu: row.cfu ?? '—' })}</span>
       {row.average !== null && (
         <span className="flex items-center justify-between gap-3 font-mono tabular-nums">
-          {t('exams.trendAverageAfter', { value: row.average.toFixed(2) })}
+          {t('exams.trendAverageAfter', { value: row.average.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}
           {row.delta !== null && (
             <span className={cn('inline-flex items-center gap-0.5 font-semibold [&_svg]:size-3.5', up ? 'text-info' : down ? 'text-destructive' : 'text-muted-foreground')}>
               {up ? <TrendingUp aria-hidden="true" /> : down ? <TrendingDown aria-hidden="true" /> : null}
-              {row.delta > 0 ? '+' : ''}{row.delta.toFixed(2)}
+              {row.delta > 0 ? '+' : ''}{row.delta.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           )}
         </span>
@@ -82,7 +82,7 @@ function GradeTrendChart({ points }: { points: GradePoint[] }) {
       </div>
 
       <div className="grid min-w-0 gap-1" role="img" aria-label={t('exams.trendLabel', { count: points.length })}>
-        <p className="mt-2 text-xs text-muted-foreground">{t('exams.weightedAverage')} <span className="ml-1 font-mono font-semibold text-foreground tabular-nums">{last?.toFixed(2)}</span></p>
+        <p className="mt-2 text-xs text-muted-foreground">{t('exams.weightedAverage')} <span className="ml-1 font-mono font-semibold text-foreground tabular-nums">{last?.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></p>
         <ResponsiveContainer width="100%" height={200}>
           <ComposedChart data={data} syncId={SYNC} margin={{ top: 8, right: 12, bottom: 8, left: 0 }}>
             <defs>
@@ -128,7 +128,7 @@ function GradeTrendChart({ points }: { points: GradePoint[] }) {
                 <td>{formatDay(p.date, 'long', locale)}</td>
                 <td className="font-mono tabular-nums">{p.grade}{p.honors ? 'L' : ''}</td>
                 <td className="font-mono tabular-nums">{p.cfu ?? '—'}</td>
-                <td className="font-mono tabular-nums">{p.average?.toFixed(2) ?? '—'}{p.delta ? ` (${p.delta > 0 ? '+' : ''}${p.delta.toFixed(2)})` : ''}</td>
+                <td className="font-mono tabular-nums">{p.average?.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? '—'}{p.delta ? ` (${p.delta > 0 ? '+' : ''}${p.delta.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})` : ''}</td>
               </tr>
             ))}
           </tbody>

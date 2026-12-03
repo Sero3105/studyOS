@@ -17,18 +17,9 @@ import WeeklyReview from '../components/dashboard/WeeklyReview'
 import { getStatsSummary } from '../services/statsService'
 import TodayPlan from '../components/dashboard/TodayPlan'
 import type { StatsSummary } from '../services/statsService'
-import { useAuth } from '../context/useAuth'
 import { formatMinutes } from '../utils/dates'
 import { errorMessage } from '../utils/errors'
 import { useLanguage } from '../i18n/useLanguage'
-import type { Translate } from '../i18n/translations'
-
-function greeting(t: Translate): string {
-  const hour = new Date().getHours()
-  if (hour < 12) return t('dashboard.greetingMorning')
-  if (hour < 18) return t('dashboard.greetingAfternoon')
-  return t('dashboard.greetingEvening')
-}
 
 /**
  * Dashboard: risponde a tre domande, in quest'ordine di lettura.
@@ -38,13 +29,11 @@ function greeting(t: Translate): string {
  */
 function DashboardPage() {
   const { t, locale } = useLanguage()
-  const { user } = useAuth()
   const navigate = useNavigate()
   const [isSessionModalOpen, setIsSessionModalOpen] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
   const [stats, setStats] = useState<StatsSummary | null>(null)
   const [error, setError] = useState('')
-  const firstName = (user?.full_name?.split(' ')[0] || user?.username) ?? t('nav.studentFallback')
 
   const load = useCallback(() => {
     setError('')
@@ -55,13 +44,13 @@ function DashboardPage() {
 
   useEffect(() => { queueMicrotask(load) }, [load])
 
-  const today = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
+  const todayLong = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
+  const today = todayLong.charAt(0).toLocaleUpperCase(locale) + todayLong.slice(1)
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        eyebrow={today}
-        title={`${greeting(t)}, ${firstName}`}
+        title={today}
         actions={
           <Button variant="outline" onClick={() => setReviewOpen(true)}>
             <CalendarCheck data-icon="inline-start" aria-hidden="true" /> {t('review.title')}

@@ -42,7 +42,7 @@ function StudyTrend({ sessions, subjects, tasks, today }: { sessions: StudySessi
           describe={(date) => t('stats.weekOf', { day: formatDay(date, 'long', locale) })} />
       </Section>
 
-      <Section id="stats-vs-title" title={t('stats.vsTitle')}>
+      <Section id="stats-vs-title" title={t('stats.vsTitle')} meta={t('stats.vsMeta')}>
         <div className="flex flex-col gap-5">
           <div className="flex items-baseline gap-3">
             <span className="font-mono text-3xl font-semibold tracking-tight tabular-nums">{formatMinutes(review.minutes)}</span>

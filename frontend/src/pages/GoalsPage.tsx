@@ -125,7 +125,7 @@ function GoalsPage() {
   const optional = <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
   const list = (id: string, title: string, items: Goal[]) => (
     <section className="flex flex-col gap-3" aria-labelledby={id}>
-      <h2 id={id} className="font-mono text-xs tracking-wider text-muted-foreground uppercase">{title}</h2>
+      <h2 id={id} className="text-xs font-medium text-muted-foreground">{title}</h2>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((goal) => <GoalRow key={goal.id} goal={goal} subject={subjects.find((s) => s.id === goal.subject_id)} onDelete={removeGoal} />)}</ul>
     </section>
   )

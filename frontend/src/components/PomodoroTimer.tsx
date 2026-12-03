@@ -60,7 +60,6 @@ function PomodoroTimer() {
   return (
     <section className="flex flex-col items-center gap-8" aria-label={t('timer.pomodoroLabel')}>
       <div key={pulse} className={cn('relative grid aspect-square w-full max-w-[22rem] place-items-center', pulse > 0 && 'animate-[block-done_700ms_ease-out]')}>
-        <div aria-hidden="true" className={cn('absolute inset-[12%] rounded-full blur-3xl transition-colors', isBreak ? 'bg-info/10' : 'bg-primary/10', !isRunning && 'opacity-40')} />
         <svg className="absolute inset-0 size-full" viewBox="0 0 240 240" aria-hidden="true">
           <circle className="stroke-muted" cx="120" cy="120" r={radius} fill="none" strokeWidth="4" />
           {Array.from({ length: 60 }, (_, i) => (
@@ -80,7 +79,7 @@ function PomodoroTimer() {
           />
         </svg>
         <div className="relative flex flex-col items-center gap-2 text-center">
-          <span className={cn('font-mono text-xs font-medium tracking-[0.2em] uppercase', isBreak ? 'text-info' : 'text-primary')}>{modeLabel}</span>
+          <span className={cn('text-sm font-medium', isBreak ? 'text-info' : 'text-primary')}>{modeLabel}</span>
           <span
             className="font-mono text-7xl font-semibold tracking-tighter tabular-nums sm:text-8xl"
             role="timer"
