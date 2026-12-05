@@ -6,6 +6,7 @@ import { Button } from '../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSeparator, FieldSet } from '../ui/field'
 import { Input } from '../ui/input'
+import SubjectDot from '../ui/SubjectDot'
 import { NativeSelect, NativeSelectOption } from '../ui/native-select'
 import { Textarea } from '../ui/textarea'
 import type { StudySessionConfig } from './types'
@@ -57,10 +58,8 @@ function SessionSetupForm({
   const [customOpen, setCustomOpen] = useState(false)
   const [exams, setExams] = useState<Exam[]>([])
   // Accanto alla materia, quanto manca al suo esame: aiuta a scegliere cosa studiare.
-  const examHint = (subjectId: number) => {
-    const days = exams.filter((e) => e.subject_id === subjectId && e.exam_date && (e.status === 'planned' || e.status === 'in_progress')).map((e) => daysUntil(e.exam_date!)).filter((d) => d >= 0).sort((a, b) => a - b)[0]
-    return days === undefined ? '' : ` · ${t('timer.examIn', { days })}`
-  }
+  const examDays = (subjectId: number): number | undefined =>
+    exams.filter((e) => e.subject_id === subjectId && e.exam_date && (e.status === 'planned' || e.status === 'in_progress')).map((e) => daysUntil(e.exam_date!)).filter((d) => d >= 0).sort((a, b) => a - b)[0]
 
   useEffect(() => {
     getActiveSubjects().then(setSubjects).catch(() => setSubjects([]))
@@ -167,12 +166,21 @@ function SessionSetupForm({
 
         <FieldSet>
           <FieldLegend>{t('timer.whatYouStudy')}</FieldLegend>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4">
             <Field>
               <FieldLabel htmlFor="setup-subject">{t('timer.subject')} {optional}</FieldLabel>
               <NativeSelect id="setup-subject" className="w-full" value={subjectId} onChange={(event) => { setSubjectId(event.target.value); setTopicId('') }}>
                 <NativeSelectOption value="">{t('common.noneFeminine')}</NativeSelectOption>
-                {subjects.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.name}{examHint(s.id)}</NativeSelectOption>)}
+                {subjects.map((s) => {
+                  const days = examDays(s.id)
+                  return (
+                    <NativeSelectOption key={s.id} value={s.id}>
+                      <SubjectDot subject={s} />
+                      <span className="truncate">{s.name}</span>
+                      {days !== undefined && <span className="ml-auto shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground tabular-nums">{t('timer.examIn', { days })}</span>}
+                    </NativeSelectOption>
+                  )
+                })}
               </NativeSelect>
             </Field>
             <Field>

@@ -49,3 +49,9 @@ export const examsCfu = (exams: Pick<Exam, 'cfu'>[]): number => exams.reduce((su
 export function archivedSubjectIds(exams: Pick<Exam, 'status' | 'subject_id'>[]): Set<number> {
   return new Set(exams.flatMap((e) => (e.status === 'passed' && e.subject_id !== null ? [e.subject_id] : [])))
 }
+
+/** Materie con soli esami senza voto (idoneità, tirocinio, prova finale): fuori dai selettori. */
+export function ungradedSubjectIds(exams: Pick<Exam, 'graded' | 'subject_id'>[]): Set<number> {
+  const withGrade = new Set(exams.filter((e) => e.graded).map((e) => e.subject_id))
+  return new Set(exams.flatMap((e) => (e.subject_id !== null && !withGrade.has(e.subject_id) ? [e.subject_id] : [])))
+}

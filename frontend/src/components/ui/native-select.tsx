@@ -1,59 +1,63 @@
 import * as React from "react"
 import { cn } from "cn"
-import { ChevronDownIcon } from "lucide-react"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "./select"
 
-type NativeSelectProps = Omit<React.ComponentProps<"select">, "size"> & {
-  size?: "sm" | "default"
+/*
+ * Stessa interfaccia di un <select> (value, onChange, <option>), ma con il menu
+ * disegnato da Radix: quello nativo del sistema non si può stilizzare.
+ */
+
+// Radix non accetta voci con value "": le voci "Nessuna"/"Tutte" usano questo segnaposto.
+const EMPTY = "__empty"
+
+type OptionProps = { value: string | number; disabled?: boolean; children: React.ReactNode }
+
+type NativeSelectProps = {
+  value: string | number
+  onChange: (event: React.ChangeEvent<HTMLSelectElement>) => void
+  children: React.ReactNode
+  className?: string
+  id?: string
+  name?: string
+  required?: boolean
+  disabled?: boolean
+  "aria-label"?: string
 }
 
-function NativeSelect({
-  className,
-  size = "default",
-  ...props
-}: NativeSelectProps) {
+function NativeSelect({ value, onChange, children, className, name, required, disabled, ...props }: NativeSelectProps) {
+  // Un campo obbligatorio vuoto deve restare vuoto, o il form lo darebbe per compilato.
+  const current = String(value) || (required ? "" : EMPTY)
+  const emptyOption = React.Children.toArray(children).find((child) => React.isValidElement<OptionProps>(child) && child.props.value === "")
   return (
-    <div
-      className={cn(
-        "group/native-select relative w-fit has-[select:disabled]:opacity-50",
-        className
-      )}
-      data-slot="native-select-wrapper"
-      data-size={size}
+    <Select
+      value={current}
+      // "" arriva solo dal <select> nascosto di Radix mentre le voci si caricano: va ignorato.
+      onValueChange={(next) => { if (next) onChange({ target: { value: next === EMPTY ? "" : next, name: name ?? "" } } as React.ChangeEvent<HTMLSelectElement>) }}
+      name={name}
+      required={required}
+      disabled={disabled}
     >
-      <select
-        data-slot="native-select"
-        data-size={size}
-        className="h-10 md:h-9 w-full min-w-0 appearance-none rounded-lg border border-input bg-transparent py-1 pr-8 pl-2.5 text-sm transition-colors outline-none select-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[size=sm]:h-7 data-[size=sm]:rounded-[min(var(--radius-md),10px)] data-[size=sm]:py-0.5 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40"
+      <SelectTrigger
+        className={cn("min-w-0 data-[size=default]:h-10 md:data-[size=default]:h-9 dark:bg-input/30", className)}
         {...props}
-      />
-      <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground select-none" aria-hidden="true" data-slot="native-select-icon" />
-    </div>
+      >
+        <SelectValue placeholder={React.isValidElement<OptionProps>(emptyOption) ? emptyOption.props.children : "—"} />
+      </SelectTrigger>
+      <SelectContent position="popper" align="start">{children}</SelectContent>
+    </Select>
   )
 }
 
-function NativeSelectOption({
-  className,
-  ...props
-}: React.ComponentProps<"option">) {
-  return (
-    <option
-      data-slot="native-select-option"
-      className={cn("bg-[Canvas] text-[CanvasText]", className)}
-      {...props}
-    />
-  )
+function NativeSelectOption({ value, ...props }: OptionProps) {
+  return <SelectItem value={String(value) || EMPTY} {...props} />
 }
 
-function NativeSelectOptGroup({
-  className,
-  ...props
-}: React.ComponentProps<"optgroup">) {
+function NativeSelectOptGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <optgroup
-      data-slot="native-select-optgroup"
-      className={cn("bg-[Canvas] text-[CanvasText]", className)}
-      {...props}
-    />
+    <SelectGroup>
+      <SelectLabel>{label}</SelectLabel>
+      {children}
+    </SelectGroup>
   )
 }
 

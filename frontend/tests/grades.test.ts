@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { archivedSubjectIds, gradeSummary, gradeTrend } from '../src/utils/grades.ts'
+import { ungradedSubjectIds, archivedSubjectIds, gradeSummary, gradeTrend } from '../src/utils/grades.ts'
 
 test('weighted average uses CFU, ignores ungraded and unpassed exams', () => {
   const s = gradeSummary([
@@ -51,5 +51,10 @@ test('only subjects with a passed exam are archived', () => {
     { status: 'in_progress', subject_id: 3 },
     { status: 'passed', subject_id: null },
   ])
+  assert.deepEqual([...ids], [1])
+})
+
+test('materie senza voto: fuori solo se nessun loro esame ha un voto', () => {
+  const ids = ungradedSubjectIds([{ subject_id: 1, graded: false }, { subject_id: 2, graded: false }, { subject_id: 2, graded: true }, { subject_id: 3, graded: true }])
   assert.deepEqual([...ids], [1])
 })
