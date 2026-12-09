@@ -508,7 +508,8 @@ def _papers(e: ExamIn) -> list:
 
 def _paper_minutes(u, f: dict) -> float:
     """Un tema d'esame: durata della prova più la correzione (150′ di default) [D]."""
-    return unit_minutes(u, f) / max(1.0, u.size or 1)
+    # Misurato in pagine o minuti, il tema è uno solo: si divide solo se l'unità conta i temi.
+    return unit_minutes(u, f) / (max(1.0, u.size or 1) if u.size_unit == 'papers' else 1.0)
 
 
 def _session(t: Timeline, segs: list[dict]) -> dict:
@@ -572,11 +573,12 @@ def _week(ev: Evaluation, state: dict, logs: list[Log], today: date, notices: li
     return out
 
 
-def _jolly_days(ev: Evaluation, logs: list[Log], today: date, prefs) -> tuple[list[date], list[date]]:
+def _jolly_days(ev: Evaluation, logs: list[Log], today: date, prefs, since: date) -> tuple[list[date], list[date]]:
     """Giorni di questa settimana con studio previsto ma nessuna sessione: i primi `jolly_per_week` sono jolly (nessun debito),
     gli altri si ridistribuiscono [E: riserve d'emergenza]."""
     studied = {s.day for s in logs}
-    missed = [d for d in _days(_monday(today), today) if ev.cap(d) > 0 and d not in studied]
+    # Prima dell'avvio della tabella di marcia non c'era nulla da saltare.
+    missed = [d for d in _days(max(_monday(today), since), today) if ev.cap(d) > 0 and d not in studied]
     return missed[:prefs.jolly_per_week], missed[prefs.jolly_per_week:]
 
 
@@ -594,7 +596,7 @@ def plan(exams: list[ExamIn], prefs, logs: list[Log], state: dict | None, today:
     ev = evaluate(exams, prefs, rho, f, today)
     notices: list[dict] = []
     week = _week(ev, state, logs, today, notices, prefs)
-    jolly, missed = _jolly_days(ev, logs, today, prefs)
+    jolly, missed = _jolly_days(ev, logs, today, prefs, since)
 
     targets = {}
     for t in ev.tls:
@@ -660,7 +662,8 @@ def _day(ev: Evaluation, targets: dict, prefs, f, logs, state, today, minutes, e
                         'days_left': (t.exam.date - today).days})
     plan_['recommended'] = [s for s in rec if s['segments']]
     if plan_['recommended'] and prefs.weekly_cumulative and today.isoweekday() == prefs.cumulative_day: reasons.append({'code': 'cumulative'})
-    if not plan_['recommended'] and any(t.W1 > 0 for t in ev.tls) and not plan_.get('rest'): reasons.append({'code': 'ahead'})
+    if not plan_['recommended'] and not plan_.get('rest') and minutes is None and logged_today >= available > 0: reasons.append({'code': 'done_today', 'minutes': logged_today})
+    elif not plan_['recommended'] and any(t.W1 > 0 for t in ev.tls) and not plan_.get('rest'): reasons.append({'code': 'ahead'})
 
     # Alternative: al massimo tre [E: Patall, 2-4 scelte]. "Scelgo io" è nell'interfaccia.
     alts = []

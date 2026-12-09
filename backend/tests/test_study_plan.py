@@ -216,3 +216,19 @@ def test_stuck_unit_asks_once_and_not_now_waits_a_week():
     u = Unit(1, "x", size=10.4, size_unit="pages", page_from=1, progress=0.97)
     label = sp._amount_label(u, 30, {})
     assert label["amount"] >= 1 and label["to"] >= label["from"] and label["finishes"]
+
+
+def test_past_exam_in_pages_is_one_paper():
+    pages = Unit(1, "Tema", kind="past_exam", size=5, size_unit="pages")
+    papers = Unit(2, "Temi", kind="past_exam", size=5, size_unit="papers")
+    assert sp._paper_minutes(pages, {}) == sp.unit_minutes(pages, {})
+    assert sp._paper_minutes(papers, {}) == sp.unit_minutes(papers, {}) / 5
+
+
+def test_days_before_start_are_not_missed_and_done_today_is_said():
+    wed = MON + timedelta(2)
+    ex = [replace(exam(chapters(10)), plan_start=wed)]
+    logs = [Log(wed, 150, 1, 1, "study", 3)]
+    result, _ = plan(ex, StudyPrefs(), logs, {}, wed)
+    assert not any(n["code"] == "jolly" for n in result["notices"])  # lunedì e martedì erano prima dell'avvio
+    assert result["day"]["recommended"] == [] and result["day"]["reasons"][-1]["code"] == "done_today"

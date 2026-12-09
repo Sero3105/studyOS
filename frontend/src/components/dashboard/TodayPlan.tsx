@@ -66,6 +66,7 @@ function reasonText(r: Reason, t: Translate): string {
     case 'focus_days': return t('roadmap.reason.focus_days', { exam: r.exam ?? '' })
     case 'cumulative': return t('roadmap.reason.cumulative')
     case 'ahead': return t('roadmap.reason.ahead')
+    case 'done_today': return t('roadmap.reason.done_today', { minutes: formatMinutes(r.minutes ?? 0) })
   }
 }
 

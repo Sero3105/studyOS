@@ -36,7 +36,7 @@ export type SegmentKind = 'recall' | 'new' | 'exercises' | 'self_test' | 'oral_s
 export interface Segment { kind: SegmentKind; minutes: number; units: UnitRef[] }
 export interface PlanSession { exam_id: number; subject_id: number; exam: string; phase: 'first' | 'final'; minutes: number; segments: Segment[] }
 export type AlternativeKind = 'minimal' | 'more' | 'other' | 'maintenance' | 'recall'
-export interface Reason { code: 'quota' | 'final_phase' | 'focus_days' | 'cumulative' | 'ahead'; exam?: string; minutes?: number; days_left?: number }
+export interface Reason { code: 'quota' | 'final_phase' | 'focus_days' | 'cumulative' | 'ahead' | 'done_today'; exam?: string; minutes?: number; days_left?: number }
 export interface DayPlan {
   date: string; available: number; block: number; rest?: boolean
   recommended: PlanSession[]; alternatives: { kind: AlternativeKind; sessions: PlanSession[] }[]; reasons: Reason[]
