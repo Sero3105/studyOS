@@ -36,6 +36,19 @@ def test_import_index_and_course_order(client):
     assert client.post(f"/subjects/{s['id']}/topics/import", json={"text": "  \n "}, headers=h).status_code == 422
 
 
+def test_editing_material_refreshes_today(client):
+    # Il suggerimento di oggi è congelato, ma se cambiano le pagine di un argomento si ricalcola subito.
+    h = _headers(client, "road-edit@example.com")
+    s, topics = _subject_with_index(client, h)
+    exam = client.post("/exams", json={"title": "Basi di dati", "subject": "Basi di dati", "exam_date": _day(30)}, headers=h).json()
+    client.put(f"/plan/exams/{exam['id']}", json={}, headers=h)
+    first = lambda: next(seg for seg in client.get("/plan/today", headers=h).json()["day"]["recommended"][0]["segments"]
+                         if seg["kind"] == "new")["units"][0]
+    assert first()["from"] == 1
+    client.patch(f"/topics/{topics[0]['id']}", json={"page_from": 101}, headers=h)
+    assert first()["from"] == 101
+
+
 def test_start_exam_today_progress_and_recall(client):
     h = _headers(client, "road2@example.com")
     s, topics = _subject_with_index(client, h)
