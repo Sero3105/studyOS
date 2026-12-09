@@ -737,7 +737,7 @@ def _status(t: Timeline, ev: Evaluation, week: dict, pace: dict, logs, state, to
     Stato con isteresi: si cambia solo se lo stesso stato esce in due giorni diversi [D]."""
     eid = t.exam.id
     avail = {d: ev.tight.share[eid].get(d, 0.0) + ev.tight.residual.get(d, 0.0) for d in sorted(ev.tight.residual)
-             if d not in t.exam.days_off and ev.owner.get(d, eid) == eid}
+             if d not in t.exam.days_off and ev.owner.get(d, eid) == eid and d >= (t.exam.plan_start or today)}
     n_obs = pace.get(t.exam.subject_id, (1.0, 0))[1]
     units_left = [u for u in t.exam.units if est_left(u, {t.exam.subject_id: t.f}) > 0]
     weeks_left = max(1.0, (t.T1 - today).days / 7)

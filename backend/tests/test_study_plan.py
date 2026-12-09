@@ -246,6 +246,9 @@ def test_plan_start_holds_back_time_and_forecast_walks_course_order():
     pages = [(u["id"], u["from"], u["to"]) for i in first if i["phase"] == "first" for u in i["units"]]
     assert pages[0][:2] == (10, 1) and all(a <= b for _, a, b in pages)  # cap. 1 dalla pagina 1, in ordine
     assert [p[0] for p in pages] == sorted(p[0] for p in pages)
+    result, _ = plan(ex, StudyPrefs(), [], {}, MON)
+    status = next(e for e in result["exams"] if e["exam_id"] == 2)
+    assert status["t50"] >= later.isoformat()  # la proiezione non conta i giorni prima dell'inizio
     assert ex[1].date.isoformat() not in [d["date"] for d in days if any(i["exam_id"] == 2 for i in d["items"])]  # giorno d'esame libero
 
 
