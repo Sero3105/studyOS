@@ -8,7 +8,7 @@ import { Button } from '../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
 import { Field, FieldDescription, FieldLabel } from '../ui/field'
 import { Input } from '../ui/input'
-import { Progress } from '../ui/progress'
+import Figures from '../ui/Figures'
 import { Spinner } from '../ui/spinner'
 import DaysOffPicker from '../exams/DaysOffPicker'
 import { ZONE } from './zone'
@@ -17,13 +17,12 @@ import type { DatedExam, Exam } from '../../services/examService'
 import { getRoadmap, startExamPlan, stopExamPlan } from '../../services/planService'
 import type { ExamPlanPayload, RoadmapExam } from '../../services/planService'
 import { ApiError } from '../../services/apiClient'
-import { addDays, formatDay, todayIso } from '../../utils/dates'
+import { addDays, formatDay, formatMinutes, todayIso } from '../../utils/dates'
 import { amountText } from '../../utils/roadmap'
 import { errorMessage } from '../../utils/errors'
 import { useLanguage } from '../../i18n/useLanguage'
 import type { TranslationKey } from '../../i18n/translations'
 
-const hours = (minutes: number) => Math.round(minutes / 6) / 10
 
 /**
  * L'esame nella tabella di marcia. Fuori: si sceglie da quando, tipo d'esame e appelli successivi, poi "Avvia".
@@ -84,38 +83,47 @@ function ExamRoadmap({ exam, topicsKey, onSaved, onSave }: {
         {active && status && (() => { const Z = ZONE[status.zone]; return <Badge variant={Z.variant} className="gap-1"><Z.icon aria-hidden="true" />{t(`roadmap.zone.${status.zone}`)}</Badge> })()}
       </div>
 
-      {active && status && (
-        <div className="flex flex-col gap-3 text-sm" role="status">
-          {status.phase === 'final' ? (
-            <p>{t('roadmap.status.final', { date: formatDay(exam.exam_date, 'long', locale) })}</p>
-          ) : status.t50 ? (
-            <p>{t('roadmap.status.projection', {
-              from: formatDay(status.t50, 'long', locale), to: formatDay(status.p80 ?? status.t50, 'long', locale),
-              final: formatDay(status.final_start, 'long', locale),
-            })}</p>
-          ) : (
-            <p className="text-destructive">{t('roadmap.status.noFit')}</p>
-          )}
-          {status.phase === 'first' && status.buffer_minutes > 0 && (
-            <div className="flex flex-col gap-1">
-              <div className="flex justify-between text-xs text-muted-foreground">
-                <span>{t('roadmap.status.buffer', { hours: hours(status.buffer_minutes) })}</span>
-                <span className="font-mono">{t('roadmap.status.bufferUsed', { pct: Math.round(status.buffer_used * 100) })}</span>
-              </div>
-              <Progress value={status.buffer_used * 100} aria-label={t('roadmap.status.bufferLabel')}
-                className={cn('h-1.5', status.buffer_used > 0.5 ? '[&>*]:bg-warning' : '[&>*]:bg-success')} />
-            </div>
-          )}
-          <p className="text-xs text-muted-foreground">
-            {t('roadmap.status.week', { min: hours(status.week.min), target: hours(status.week.target), done: hours(status.week.done) })}
-            {range?.from && range.to && ` · ${range.from.title} ${amountText(range.from, t)}${range.to.id !== range.from.id ? ` → ${range.to.title}` : ''}`}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {t('roadmap.status.units', { left: status.units_left, total: status.units_total })}
-            {' · '}{status.initial_estimate ? t('roadmap.status.initial') : t('roadmap.status.pace', { value: status.minutes_per_page.toLocaleString(locale) })}
-          </p>
-        </div>
-      )}
+      {active && status && (() => {
+        const left = Math.max(0, status.buffer_minutes * (1 - status.buffer_used))
+        const { min, target, done } = status.week
+        const short = (title: string) => title.split(' · ')[0]
+        return (
+          <div className="flex flex-col gap-3 text-sm" role="status">
+            <p className="text-pretty">
+              {status.phase === 'final' ? t('roadmap.status.final', { date: formatDay(exam.exam_date, 'long', locale) })
+                : status.t50 ? t('roadmap.status.projection', { from: formatDay(status.t50, 'long', locale), to: formatDay(status.p80 ?? status.t50, 'long', locale), final: formatDay(status.final_start, 'long', locale) })
+                : t('roadmap.status.noFit')}
+            </p>
+            <Figures className="[&_dd:first-of-type]:text-xl" items={[
+              ...(status.phase === 'first' ? [{
+                label: t('roadmap.fig.end'),
+                value: status.t50 ? formatDay(status.t50, 'short', locale) : '—',
+                sub: status.t50 ? t('roadmap.fig.endSub', { date: formatDay(status.p80 ?? status.t50, 'short', locale) }) : t('roadmap.fig.noEnd'),
+              }, {
+                label: t('roadmap.fig.margin'),
+                value: <span className={cn(left <= 0 && 'text-warning')}>{formatMinutes(Math.round(left))}</span>,
+                sub: left <= 0 ? t('roadmap.fig.marginGone') : t('roadmap.fig.marginSub', { total: formatMinutes(Math.round(status.buffer_minutes)) }),
+              }] : []),
+              {
+                label: t('roadmap.fig.week'),
+                value: formatMinutes(done),
+                sub: Math.round(min) === Math.round(target) ? t('roadmap.fig.weekSub', { target: formatMinutes(target) }) : t('roadmap.fig.weekSubRange', { min: formatMinutes(min), target: formatMinutes(target) }),
+              },
+            ]} />
+            {range?.from && (
+              <p className="text-xs text-pretty text-muted-foreground">
+                {range.to && range.to.id !== range.from.id
+                  ? t('roadmap.status.weekRange', { from: `${short(range.from.title)} (${amountText(range.from, t)})`, to: short(range.to.title) })
+                  : t('roadmap.status.weekRangeOne', { from: `${short(range.from.title)} (${amountText(range.from, t)})` })}
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {t('roadmap.status.units', { left: status.units_left, total: status.units_total })}
+              {' · '}{status.initial_estimate ? t('roadmap.status.initial') : t('roadmap.status.pace', { value: status.minutes_per_page.toLocaleString(locale) })}
+            </p>
+          </div>
+        )
+      })()}
 
       {editing ? (
         <div className="flex flex-col gap-3">
