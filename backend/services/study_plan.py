@@ -21,7 +21,7 @@ from collections import defaultdict
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
-from math import exp, log, sqrt
+from math import ceil, exp, log, sqrt
 
 # --- Lavoro ---
 M_PER = {'pages': 6.0, 'slides': 1.5, 'exercises': 12.0, 'papers': 150.0, 'minutes': 1.0}  # minuti per unità [D; pagina: Rice CTE]
@@ -339,8 +339,10 @@ def allocate(tls: list[Timeline], cap, owner: dict, today: date, loose: bool, fo
     short = {}
     jobs = []
     for t in tls:
-        if t.W1 > 0: jobs.append((t.T1 if loose else t.T1p, 0, t, today, t.W1))
-        if t.WF > 0: jobs.append((t.exam.date, 1, t, max(today, t.T1) if t.W1 > 0 else today, t.WF))
+        # Prima di "da quando" l'esame non prende tempo: la scelta dello studente vale anche per le quote.
+        start = max(today, t.exam.plan_start or today)
+        if t.W1 > 0: jobs.append((t.T1 if loose else t.T1p, 0, t, start, t.W1))
+        if t.WF > 0: jobs.append((t.exam.date, 1, t, max(start, t.T1) if t.W1 > 0 else start, t.WF))
     jobs.sort(key=lambda j: (j[0], -j[2].exam.priority, j[2].exam.id, j[1]))
     focus = next((j for j in sorted(jobs, key=lambda j: (j[2].exam.date, j[2].exam.id)) if j[1] == 0), None) if focus_q else None
     if focus: jobs.remove(focus); jobs.insert(0, focus)
@@ -393,6 +395,45 @@ def evaluate(exams: list[ExamIn], prefs, rho: list[float], f: dict, today: date)
     tight, loose = shares(tls, cap, owner, prefs, today, False), shares(tls, cap, owner, prefs, today, True)
     feasible = {t.exam.id: 'red' if t.exam.id in loose.short else 'yellow' if t.exam.id in tight.short else 'green' for t in tls}
     return Evaluation(tls, cap, owner, tight, loose, feasible)
+
+
+# ---------------------------------------------------------------- previsione per il calendario
+
+def _span(u, used: float, take: float, left: float) -> dict:
+    """Pezzo di unità studiato in un giorno: da `used` a `used + take` minuti dei `left` che restano → pagine o quantità."""
+    out = {'id': u.id, 'title': u.title, 'minutes': round(take), 'finishes': used + take >= left - 0.5}
+    if u.size and u.size_unit and u.size_unit != 'minutes':
+        rem, base = u.size * (1 - u.progress), u.size * u.progress
+        a, b = base + rem * used / left, base + rem * (used + take) / left
+        out |= {'unit': u.size_unit, 'amount': max(1, round(b) - round(a))}
+        if u.page_from is not None and u.size_unit == 'pages':
+            first = u.page_from + int(a)
+            out |= {'from': first, 'to': max(first, u.page_from + ceil(b) - 1)}
+    return out
+
+
+def forecast(ev: Evaluation, f: dict, today: date, horizon: int = 60) -> list[dict]:
+    """Cosa c'è da fare ogni giorno, dalle stesse quote del piano: capitoli in ordine (prima passata) o fase finale.
+    È una previsione, non un impegno: si ricalcola a ogni apertura, come il resto della tabella di marcia."""
+    days: dict = defaultdict(list)
+    end = today + timedelta(horizon)
+    for t in ev.tls:
+        share = _alloc(ev, t.exam.id).share[t.exam.id]
+        queue = [[u, est_left(u, f), 0.0] for u in sorted(t.exam.units, key=lambda u: u.position) if est_left(u, f) > 0]
+        for d in sorted(share):
+            m = share[d]
+            if m < 10 or d > end: continue
+            item = {'exam_id': t.exam.id, 'subject_id': t.exam.subject_id, 'exam': t.exam.title,
+                    'phase': 'final' if d >= t.T1 or not queue else 'first', 'minutes': _r5(m), 'units': []}
+            new = m * (1 - t.r) if item['phase'] == 'first' else 0.0
+            while new > 0.5 and queue:
+                u, left, used = queue[0]
+                take = min(new, left - used)
+                item['units'].append(_span(u, used, take, left))
+                queue[0][2] += take; new -= take
+                if queue[0][2] >= left - 0.5: queue.pop(0)
+            days[d].append(item)
+    return [{'date': d.isoformat(), 'items': v} for d, v in sorted(days.items())]
 
 
 # ---------------------------------------------------------------- composizione della giornata

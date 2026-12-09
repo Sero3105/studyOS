@@ -74,6 +74,16 @@ def _owned_exam(exam_id: int, user_id: int, db: Session) -> Exam:
     return exam
 
 
+def forecast(user: User, db: Session, days: int = 60, today: date | None = None) -> list[dict]:
+    """Previsione per il calendario: stesse quote del piano di oggi, giorno per giorno, senza toccare lo stato."""
+    today = today or date.today()
+    exams, prefs = _active(user.id, db, today), get_prefs(user)
+    rho = (user.plan_state or {}).get('rho', {}).get('values') or [sp.RHO0] * 7
+    pace = sp.pace_factors([u for e in exams for u in e.units], _logs(user.id, db, today), prefs, sp.RECALL[prefs.recall_share])
+    f = {s: v[0] for s, v in pace.items()}
+    return sp.forecast(sp.evaluate(exams, prefs, rho, f, today), f, today, days)
+
+
 def start_exam(exam_id: int, data: ExamPlanUpdate, user: User, db: Session, today: date | None = None) -> Exam:
     """L'esame entra nella tabella di marcia (o ne cambiano i dati). Il margine si rifissa qui: è la baseline [P: CCPM]."""
     today = today or date.today()

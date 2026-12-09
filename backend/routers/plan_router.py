@@ -25,6 +25,11 @@ def today(minutes: int | None = Query(default=None, ge=0, le=900), energy: Liter
     """Suggerimento di oggi con alternative, target della settimana, proiezione per esame, avvisi ed eventuale scelta da fare."""
     return plan_service.today_plan(user, db, minutes, energy)
 
+@router.get('/forecast')
+def forecast(days: int = Query(default=60, ge=1, le=120), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Cosa c'è da fare ogni giorno (capitoli e pagine, o fase finale), per il calendario. Previsione: si ricalcola sempre."""
+    return plan_service.forecast(user, db, days)
+
 @router.put('/exams/{exam_id}', response_model=ExamResponse)
 def start_exam(exam_id: int, data: ExamPlanUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     try: return plan_service.start_exam(exam_id, data, user, db)

@@ -79,6 +79,10 @@ export const getRoadmap = (minutes?: number | null, energy?: 'low' | null) => {
   const qs = query.toString()
   return apiRequest<Roadmap>(`/plan/today${qs ? `?${qs}` : ''}`)
 }
+/** Previsione per il calendario: capitoli (prima passata) o fase finale, giorno per giorno. Si ricalcola sempre. */
+export interface ForecastItem { exam_id: number; subject_id: number; exam: string; phase: 'first' | 'final'; minutes: number; units: UnitRef[] }
+export interface ForecastDay { date: string; items: ForecastItem[] }
+export const getForecast = (days = 60) => apiRequest<ForecastDay[]>(`/plan/forecast?days=${days}`)
 export const startExamPlan = (id: number, payload: ExamPlanPayload) => apiRequest<Exam>(`/plan/exams/${id}`, { method: 'PUT', body: JSON.stringify(payload) })
 export const stopExamPlan = (id: number) => apiRequest<void>(`/plan/exams/${id}`, { method: 'DELETE' })
 export const logProgress = (payload: ProgressPayload) => apiRequest<ProgressResult>('/plan/progress', { method: 'POST', body: JSON.stringify(payload) })

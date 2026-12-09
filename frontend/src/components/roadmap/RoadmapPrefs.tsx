@@ -105,6 +105,13 @@ function RoadmapPrefs() {
           options={['25', '50', '90'].map((v) => ({ value: v, label: `${v} min` }))} />
       </Field>
 
+      <Field>
+        <FieldLabel>{t('roadmap.prefs.focus')}</FieldLabel>
+        <Segmented label={t('roadmap.prefs.focus')} value={String(prefs.focus_days)} onChange={(v) => update({ focus_days: Number(v) })}
+          options={['0', '2', '3', '4', '5'].map((v) => ({ value: v, label: v === '0' ? t('roadmap.prefs.focusNone') : t('roadmap.prefs.focusN', { count: v }) }))} />
+        <FieldDescription>{t('roadmap.prefs.focusHint')}</FieldDescription>
+      </Field>
+
       <Collapsible>
         <CollapsibleTrigger asChild>
           <Button variant="ghost" size="sm" className="group/adv -ml-2 w-fit text-muted-foreground">

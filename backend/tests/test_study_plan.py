@@ -232,3 +232,18 @@ def test_days_before_start_are_not_missed_and_done_today_is_said():
     result, _ = plan(ex, StudyPrefs(), logs, {}, wed)
     assert not any(n["code"] == "jolly" for n in result["notices"])  # lunedì e martedì erano prima dell'avvio
     assert result["day"]["recommended"] == [] and result["day"]["reasons"][-1]["code"] == "done_today"
+
+
+def test_plan_start_holds_back_time_and_forecast_walks_course_order():
+    later = MON + timedelta(10)
+    ex = [exam(chapters(4), days=40), replace(exam(chapters(4, subject=2, start_id=10), days=30, eid=2, subject=2), plan_start=later)]
+    ev = sp.evaluate(ex, StudyPrefs(), [sp.RHO0] * 7, {}, MON)
+    share = sp._alloc(ev, 2).share[2]
+    assert all(m == 0 for d, m in share.items() if d < later)  # "da quando" vale anche per le quote
+    days = sp.forecast(ev, {}, MON, 60)
+    first = [i for d in days for i in d["items"] if i["exam_id"] == 2]
+    assert days[0]["date"] == MON.isoformat() and min(d["date"] for d in days if any(i["exam_id"] == 2 for i in d["items"])) >= later.isoformat()
+    pages = [(u["id"], u["from"], u["to"]) for i in first if i["phase"] == "first" for u in i["units"]]
+    assert pages[0][:2] == (10, 1) and all(a <= b for _, a, b in pages)  # cap. 1 dalla pagina 1, in ordine
+    assert [p[0] for p in pages] == sorted(p[0] for p in pages)
+    assert ex[1].date.isoformat() not in [d["date"] for d in days if any(i["exam_id"] == 2 for i in d["items"])]  # giorno d'esame libero

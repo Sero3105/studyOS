@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
-import { ChevronLeft, ChevronRight, Clock3, GraduationCap, GripVertical } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock3, GraduationCap, GripVertical, Route } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import PageHeader from '../components/ui/PageHeader'
 import Figures from '../components/ui/Figures'
@@ -17,6 +17,9 @@ import type { Exam } from '../services/examService'
 import { getSessions } from '../services/sessionService'
 import type { StudySession } from '../services/sessionService'
 import { getSubjects, subjectColor } from '../services/subjectService'
+import { getForecast } from '../services/planService'
+import type { ForecastDay, ForecastItem } from '../services/planService'
+import { amountText } from '../utils/roadmap'
 import type { Subject } from '../services/subjectService'
 import SubjectDot from '../components/ui/SubjectDot'
 import BlockEditor from '../components/calendar/BlockEditor'
@@ -56,6 +59,7 @@ function CalendarPage() {
   const [exams, setExams] = useState<Exam[]>([])
   const [sessions, setSessions] = useState<StudySession[]>([])
   const [subjects, setSubjects] = useState<Subject[]>([])
+  const [forecast, setForecast] = useState<ForecastDay[]>([])
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   // Time blocking: task in modifica (giorno/ora/durata) e task che si sta trascinando.
   const [editing, setEditing] = useState<number | null>(null)
@@ -71,6 +75,8 @@ function CalendarPage() {
       setTasks(taskList); setExams(examList); setSessions(sessionList)
       // Solo per i colori delle materie: senza, il calendario funziona lo stesso.
       getSubjects().then(setSubjects).catch(() => setSubjects([]))
+      // Tabella di marcia: previsione di cosa fare ogni giorno. Di contorno, come i colori.
+      getForecast(120).then(setForecast).catch(() => setForecast([]))
     } catch (e) { setError(errorMessage(e, t('calendar.loadError'))) }
     finally { setLoading(false) }
   }, [t])
@@ -93,6 +99,31 @@ function CalendarPage() {
     .sort((a, b) => (a.scheduled_time ?? '99').localeCompare(b.scheduled_time ?? '99') || a.id - b.id)
   const unplanned = tasks.filter((x) => x.status !== 'done' && x.due_date === null)
   const examsOn = (day: string) => exams.filter((e) => e.exam_date === day)
+  // Da oggi in poi: il passato lo racconta già quanto hai studiato.
+  const planOn = (day: string) => (day >= today ? forecast.find((f) => f.date === day)?.items ?? [] : [])
+  const short = (title: string) => title.split(' · ')[0]
+
+  const renderPlan = (item: ForecastItem, i: number) => {
+    const subject = subjects.find((x) => x.id === item.subject_id)
+    return (
+      <li key={`p${item.exam_id}-${i}`}
+        style={subject ? { borderLeftColor: `var(--subject-${subjectColor(subject)})` } : undefined}
+        className="flex flex-col gap-0.5 rounded-md border border-l-2 border-dashed bg-primary/5 px-2 py-1.5 text-xs">
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          <Route className="size-3 shrink-0 text-primary" aria-hidden="true" />
+          <span className="min-w-0 truncate">{item.exam}</span>
+        </span>
+        {item.phase === 'final' ? (
+          <span className="leading-snug font-medium">{t('calendar.planFinal')}</span>
+        ) : item.units.map((u) => (
+          <span key={u.id} className="leading-snug font-medium break-words">
+            {short(u.title)}<span className="font-normal text-muted-foreground"> · {amountText(u, t)}</span>
+          </span>
+        ))}
+        <span className="font-mono text-[0.6875rem] text-muted-foreground tabular-nums">≈ {formatMinutes(item.minutes)}</span>
+      </li>
+    )
+  }
 
   const inRange = (iso: string | null) => iso !== null && iso >= weekDays[0] && iso <= weekDays[6]
   const weekTasks = tasks.filter((x) => inRange(x.due_date))
@@ -275,8 +306,9 @@ function CalendarPage() {
                         </span>
                       </li>
                     ))}
+                    {planOn(day).map(renderPlan)}
                     {dayTasks.map(renderTask)}
-                    {dayExams.length === 0 && dayTasks.length === 0 && <li className="text-xs text-muted-foreground">{t('calendar.free')}</li>}
+                    {dayExams.length === 0 && dayTasks.length === 0 && planOn(day).length === 0 && <li className="text-xs text-muted-foreground">{t('calendar.free')}</li>}
                   </ul>
 
                   {/* Nei giorni passati non si aggiungono task: resta solo quanto hai studiato. */}
@@ -309,6 +341,8 @@ function CalendarPage() {
             {days.map((day) => {
               const dayExams = examsOn(day)
               const open = tasksOn(day).filter((x) => x.status !== 'done').length
+              const planned = planOn(day)
+              const chapters = planned.flatMap((p) => p.units.map((u) => short(u.title)))
               const minutes = minutesOn(day)
               const outside = day.slice(0, 7) !== monthStart(anchor).slice(0, 7)
               return (
@@ -324,12 +358,19 @@ function CalendarPage() {
                       formatDay(day, 'full', locale),
                       ...dayExams.map((e) => `${t('calendar.exam')}: ${e.title}`),
                       open ? t('calendar.openTasks', { count: open }) : '',
+                      ...planned.map((p) => `${p.exam}: ${p.phase === 'final' ? t('calendar.planFinal') : p.units.map((u) => short(u.title)).join(', ')}`),
                       minutes ? t('calendar.studiedValue', { value: formatMinutes(minutes) }) : '',
                     ].filter(Boolean).join(', ')}
                   >
                     <span className={cn('flex size-6 items-center justify-center rounded-md font-mono text-xs tabular-nums', day === today && 'bg-primary font-semibold text-primary-foreground')}>{parseDay(day).getDate()}</span>
                     {dayExams.slice(0, 2).map((e) => <span key={e.id} className="hidden w-full truncate rounded-sm bg-warning/15 px-1 text-[0.6875rem] text-warning sm:block">{e.title}</span>)}
                     {dayExams.length > 0 && <span className="size-1.5 rounded-full bg-warning sm:hidden" aria-hidden="true" />}
+                    {planned.length > 0 && (
+                      <span className="hidden w-full truncate rounded-sm bg-primary/10 px-1 text-[0.6875rem] text-primary sm:block">
+                        {chapters.length ? chapters.join(', ') : t('calendar.planFinalShort')}
+                      </span>
+                    )}
+                    {planned.length > 0 && <span className="size-1.5 rounded-full bg-primary sm:hidden" aria-hidden="true" />}
                     {open > 0 && <span className="hidden text-[0.6875rem] text-muted-foreground sm:block">{t('calendar.openTasks', { count: open })}</span>}
                     {minutes > 0 && (
                       <span className="mt-auto flex items-center gap-1 font-mono text-[0.6875rem] tabular-nums">

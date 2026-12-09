@@ -134,3 +134,15 @@ def test_backup_keeps_roadmap(client):
     e = client.get("/exams", headers=other).json()[0]
     assert e["exam_type"] == "written_oral" and e["alt_dates"] == [_day(70)] and e["plan_start"] == _day(0)
     assert client.get("/plan/prefs", headers=other).json()["block"] == 25
+
+
+def test_forecast_starts_from_chosen_day(client):
+    h = _headers(client, "road9@example.com")
+    _subject_with_index(client, h)
+    exam = client.post("/exams", json={"title": "Basi di dati", "subject": "Basi di dati", "exam_date": _day(40)}, headers=h).json()
+    client.put(f"/plan/exams/{exam['id']}", json={"plan_start": _day(8)}, headers=h)
+    days = client.get("/plan/forecast?days=45", headers=h).json()
+    assert days and days[0]["date"] >= _day(8) and _day(40) not in [d["date"] for d in days]
+    first = days[0]["items"][0]
+    assert first["phase"] == "first" and first["units"][0]["title"].startswith("Cap. 1") and first["units"][0]["from"] == 1
+    assert client.get("/plan/forecast?days=0", headers=h).status_code == 422
