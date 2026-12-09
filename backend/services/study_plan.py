@@ -412,7 +412,7 @@ def _span(u, used: float, take: float, left: float) -> dict:
     return out
 
 
-def forecast(ev: Evaluation, f: dict, today: date, horizon: int = 60) -> list[dict]:
+def forecast(ev: Evaluation, f: dict, today: date, horizon: int = 60, logs: list[Log] = ()) -> list[dict]:
     """Cosa c'è da fare ogni giorno, dalle stesse quote del piano: capitoli in ordine (prima passata) o fase finale.
     È una previsione, non un impegno: si ricalcola a ogni apertura, come il resto della tabella di marcia."""
     days: dict = defaultdict(list)
@@ -421,7 +421,8 @@ def forecast(ev: Evaluation, f: dict, today: date, horizon: int = 60) -> list[di
         share = _alloc(ev, t.exam.id).share[t.exam.id]
         queue = [[u, est_left(u, f), 0.0] for u in sorted(t.exam.units, key=lambda u: u.position) if est_left(u, f) > 0]
         for d in sorted(share):
-            m = share[d]
+            # Oggi conta solo quello che resta, come nella schermata Oggi.
+            m = share[d] - (_logged(logs, t.exam.subject_id, today, today + timedelta(1)) if d == today else 0)
             if m < 10 or d > end: continue
             item = {'exam_id': t.exam.id, 'subject_id': t.exam.subject_id, 'exam': t.exam.title,
                     'phase': 'final' if d >= t.T1 or not queue else 'first', 'minutes': _r5(m), 'units': []}

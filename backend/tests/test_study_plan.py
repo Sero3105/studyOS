@@ -247,3 +247,10 @@ def test_plan_start_holds_back_time_and_forecast_walks_course_order():
     assert pages[0][:2] == (10, 1) and all(a <= b for _, a, b in pages)  # cap. 1 dalla pagina 1, in ordine
     assert [p[0] for p in pages] == sorted(p[0] for p in pages)
     assert ex[1].date.isoformat() not in [d["date"] for d in days if any(i["exam_id"] == 2 for i in d["items"])]  # giorno d'esame libero
+
+
+def test_forecast_today_subtracts_what_is_done():
+    ev = sp.evaluate([exam(chapters(10))], StudyPrefs(), [sp.RHO0] * 7, {}, MON)
+    full = sp.forecast(ev, {}, MON, 7)[0]
+    done = sp.forecast(ev, {}, MON, 7, [Log(MON, 600, 1, 1, "study", 3)])[0]
+    assert full["date"] == MON.isoformat() and done["date"] != MON.isoformat()
