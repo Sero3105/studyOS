@@ -135,7 +135,7 @@ function RoadmapClose({ plan, onClose }: { plan: PlanLink; onClose: () => void }
                 <ToggleGroup type="single" variant="outline" spacing={2} aria-labelledby={`recall-${r.id}`} className="w-full [&>*]:flex-1"
                   value={ratings[r.id] ?? ''} onValueChange={(v) => v && setRatings((x) => ({ ...x, [r.id]: v as Rating }))}>
                   {RATINGS.map(({ value, icon: Icon, tone }) => (
-                    <ToggleGroupItem key={value} value={value} className={cn('h-11 gap-1.5', tone)}><Icon aria-hidden="true" />{t(`roadmap.rating.${value}`)}</ToggleGroupItem>
+                    <ToggleGroupItem key={value} value={value} className={cn('h-11 gap-1.5 md:h-11', tone)}><Icon aria-hidden="true" />{t(`roadmap.rating.${value}`)}</ToggleGroupItem>
                   ))}
                 </ToggleGroup>
               </div>

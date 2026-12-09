@@ -3,7 +3,6 @@ import { Scale } from 'lucide-react'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { Spinner } from '../ui/spinner'
-import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group'
 import { ROADMAP_CHANGED } from './zone'
 import { decide } from '../../services/planService'
 import type { Decision, DecisionOption, Roadmap } from '../../services/planService'
@@ -17,7 +16,12 @@ function optionText(o: DecisionOption, t: Translate, locale: string): { title: s
   switch (o.key) {
     case 'more_time': return { title: t('roadmap.option.more_time', { minutes: o.minutes ?? 0 }), detail: t('roadmap.option.more_timeDetail', { hours: o.weekly_hours ?? 0 }) }
     case 'less_review': return { title: t('roadmap.option.less_review'), detail: t('roadmap.option.less_reviewDetail', { from: o.final_days ?? 0, to: o.final_days_after ?? 0 }) }
-    case 'lighten': return { title: t('roadmap.option.lighten', { hours: o.hours ?? 0 }), detail: (o.units ?? []).map((u) => `${u.title} (${t(`roadmap.mode.${u.mode as 'light' | 'skip'}`).toLowerCase()})`).join(', ') }
+    case 'lighten': {
+      // "Cap. 11 · CSS — …" → "Cap. 11": l'elenco resta di una riga o due anche con tanti capitoli.
+      const names = (mode: string) => (o.units ?? []).filter((u) => u.mode === mode).map((u) => u.title.split(' · ')[0])
+      const parts = (['light', 'skip'] as const).filter((m) => names(m).length).map((m) => `${t(`roadmap.mode.${m}`)}: ${names(m).join(', ')}`)
+      return { title: t('roadmap.option.lighten', { hours: o.hours ?? 0 }), detail: parts.join(' · ') }
+    }
     case 'move_exam': return { title: t('roadmap.option.move_exam', { date: o.date ? formatDay(o.date, 'long', locale) : '' }), detail: t('roadmap.option.move_examDetail') }
     case 'switch_mode': return { title: t(o.mode === 'parallel' ? 'roadmap.option.parallel' : 'roadmap.option.focus'), detail: t('roadmap.option.switch_modeDetail') }
     case 'later': return { title: t('roadmap.option.later'), detail: t('roadmap.option.laterDetail') }
@@ -62,20 +66,24 @@ function DecisionCard({ decision, onApplied }: { decision: Decision; onApplied: 
       {decision.options.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('roadmap.decision.none')}</p>
       ) : (
-        <ToggleGroup type="single" value={choice} onValueChange={(v) => v && setChoice(v)} className="flex w-full flex-col gap-2" aria-label={t('roadmap.decision.choose')}>
+        // Radio nativi: le opzioni vanno a capo e crescono col testo (il toggle ha un'altezza fissa).
+        <fieldset className="flex flex-col gap-2">
+          <legend className="sr-only">{t('roadmap.decision.choose')}</legend>
           {decision.options.map((o) => {
             const { title, detail } = optionText(o, t, locale)
             return (
-              <ToggleGroupItem key={o.key} value={o.key}
-                className="h-auto w-full justify-start rounded-lg border bg-background px-3 py-2.5 text-left whitespace-normal data-[state=on]:border-primary/60 data-[state=on]:bg-primary/10">
+              <label key={o.key}
+                className="flex cursor-pointer items-start gap-3 rounded-lg border bg-background px-3 py-2.5 transition-colors hover:bg-muted/50 has-checked:border-primary/60 has-checked:bg-primary/10 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
+                <input type="radio" name={`decision-${decision.exam_id}`} value={o.key} checked={choice === o.key} onChange={() => setChoice(o.key)}
+                  className="mt-0.5 size-4 shrink-0 accent-primary" />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-2 text-sm font-medium">{title}{o.recommended && <Badge variant="success">{t('roadmap.decision.recommended')}</Badge>}</span>
-                  {detail && <span className="text-xs font-normal text-muted-foreground">{detail}</span>}
+                  {detail && <span className="text-xs text-pretty text-muted-foreground">{detail}</span>}
                 </span>
-              </ToggleGroupItem>
+              </label>
             )
           })}
-        </ToggleGroup>
+        </fieldset>
       )}
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
       <div className="flex flex-wrap gap-2">
