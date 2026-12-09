@@ -22,3 +22,7 @@ __pycache__/
 
 # Backup automatici del database (servizio backup in compose.yaml)
 backups/
+
+# Ricerche e report generati (deep research, indici materie): restano locali
+research_notes/
+reports/

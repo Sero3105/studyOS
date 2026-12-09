@@ -17,6 +17,7 @@ from routers.share_router import router as share_router
 from routers.card_router import router as card_router
 from routers.mistake_router import router as mistake_router
 from routers.settings_router import router as settings_router
+from routers.plan_router import router as plan_router
 import config
 from database import run_migrations
 
@@ -55,3 +56,4 @@ app.include_router(share_router)
 app.include_router(card_router)
 app.include_router(mistake_router)
 app.include_router(settings_router)
+app.include_router(plan_router)

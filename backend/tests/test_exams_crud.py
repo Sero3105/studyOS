@@ -32,7 +32,7 @@ def test_exam_without_date(client):
     undated = client.post("/exams", json={"title": "Tecnologie web", "subject": "Tecnologie web", "cfu": 6}, headers=headers)
     assert undated.status_code == 201 and undated.json()["exam_date"] is None
     assert [e["title"] for e in client.get("/exams", headers=headers).json()] == ["A", "Tecnologie web"]
-    assert client.post(f"/exams/{undated.json()['id']}/plan", headers=headers).json()["detail"] == "no_date"
+    assert client.put(f"/plan/exams/{undated.json()['id']}", json={}, headers=headers).json()["detail"] == "no_date"
     assert client.get("/stats/summary", headers=headers).status_code == 200
     token = client.post("/calendar-feed", headers=headers).json()["token"]
     assert "Tecnologie web" not in client.get(f"/calendar/{token}.ics").text

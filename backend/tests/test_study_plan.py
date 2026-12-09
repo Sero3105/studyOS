@@ -1,179 +1,218 @@
-"""Algoritmo del piano d'esame (funzione pura, senza database)."""
+"""Tabella di marcia: motore puro (services/study_plan.py), senza database."""
+from dataclasses import replace
 from datetime import date, timedelta
 
-from services.study_plan import PlanPrefs, PlanTopic, build_plan, exam_share, grow, interval, plan_advice, recall, reviews_needed
+from schemas.plan_schemas import StudyPrefs
+from services import study_plan as sp
+from services.study_plan import ExamIn, Log, Unit, plan
 
-START = date(2026, 12, 1)
+MON = date(2026, 12, 7)  # lunedì
 
 
-def _days(n):
-    return [START + timedelta(days=i) for i in range(n)]
+def chapters(n, subject=1, pages=20, start_id=1, **kw):
+    return tuple(Unit(start_id + i, f"Cap. {i + 1}", position=i, subject_id=subject, size=pages, size_unit="pages",
+                      page_from=1 + i * pages, **kw) for i in range(n))
+
+
+def exam(units, days=42, eid=1, subject=1, **kw):
+    return ExamIn(eid, f"Esame {eid}", subject, MON + timedelta(days), units, plan_start=MON, **kw)
+
+
+def new_units(day):
+    return [u for s in day["recommended"] for seg in s["segments"] if seg["kind"] in ("new", "exercises") for u in seg["units"]]
 
 
 def test_memory_model():
-    # Curva dell'oblio: alla stabilità il ricordo è al 90%, poi scende; l'intervallo inverte la curva.
-    assert abs(recall(10, 10) - 0.9) < 1e-9 and recall(0, 3) == 1 and recall(20, 10) < recall(5, 10)
-    assert interval(10, 0.9) == 10 and interval(10, 0.85) > interval(10, 0.9)
-    # Un ripasso riuscito allunga la stabilità: di più se l'argomento è facile o il ricordo più sbiadito.
-    assert grow(2, 0.85, 3) > grow(2, 0.85, 8) > 2
-    assert grow(2, 0.80, 5.5) > grow(2, 0.90, 5.5)
-    # Più difficile, più ripassi per consolidare; gli errori annotati ne aggiungono; "sicuro" nessuno.
-    hard, medium, easy = (reviews_needed(PlanTopic(1, "x", d, 0), 0.85) for d in (3, 2, 1))
-    assert hard > medium >= easy >= 1
-    assert reviews_needed(PlanTopic(1, "x", 2, 0, mistakes=4), 0.85) > medium
-    assert reviews_needed(PlanTopic(1, "x", 2, 3), 0.85) == 0
+    # Curva dell'oblio FSRS-6: R(S, S) = 0,9; l'intervallo la inverte.
+    assert abs(sp.retrievability(10, 10) - 0.9) < 1e-9 and sp.retrievability(0, 3) == 1
+    assert abs(sp.interval(10, 0.9) - 10) < 1e-9 and sp.interval(10, 0.8) > 10
+    u = replace(Unit(1), **sp.first_pass_fields(Unit(1), MON))
+    assert u.mem_s == sp.W[2] and u.mem_d == 5.5 and sp.mastery_of(u) == 1
+    # Il richiamo del giorno stesso (blurting) non conta; due giorni dopo "bene" allunga la stabilità.
+    assert sp.recall_fields(u, "good", MON) == {}
+    good = sp.recall_fields(u, "good", MON + timedelta(2))
+    hard = sp.recall_fields(u, "so_so", MON + timedelta(2))
+    bad = sp.recall_fields(u, "no", MON + timedelta(2))
+    assert good["mem_s"] > hard["mem_s"] > u.mem_s > bad["mem_s"]
+    assert good["good_streak"] == 1 and bad["good_streak"] == 0 and bad["weak_until"] == MON + timedelta(16)
+    # Tre "bene" in giorni diversi: consolidato. Un errore annotato lo rende più difficile e debole per 14 giorni.
+    for k in (2, 9, 30): u = replace(u, **sp.recall_fields(u, "good", MON + timedelta(k)))
+    assert sp.mastery_of(u) == 3
+    m = sp.mistake_fields(u, MON)
+    assert m["mem_d"] > u.mem_d and m["weak_until"] == MON + timedelta(14)
+    assert sp.mistake_fields(Unit(2), MON) == {}  # prima della prima passata non cambia nulla
 
 
-def test_review_gaps_grow():
-    plan = build_plan([PlanTopic(1, "A", 3, 0)], _days(60))
-    reviews = [it.day for it in plan if it.kind == "review"]
-    gaps = [(b - a).days for a, b in zip(reviews, reviews[1:])]
-    assert len(reviews) >= 3 and gaps == sorted(gaps) and gaps[0] < gaps[-1]
+def test_first_day_follows_course_order_one_subject():
+    result, _ = plan([exam(chapters(10))], StudyPrefs(), [], {}, MON)
+    day = result["day"]
+    assert len(day["recommended"]) == 1  # una materia
+    units = new_units(day)
+    assert units[0]["id"] == 1 and units[0]["from"] == 1  # si parte dal cap. 1, pagina 1
+    assert [u["id"] for u in units] == sorted(u["id"] for u in units)
+    # Nessun richiamo il primo giorno (nulla da richiamare), richiamo libero finale se la sessione è lunga.
+    kinds = [s["kind"] for s in day["recommended"][0]["segments"]]
+    assert "recall" not in kinds and (kinds[-1] == "self_test" or day["recommended"][0]["minutes"] < 40)
+    status = result["exams"][0]
+    assert status["zone"] == "ok" and status["feasible"] == "green" and status["initial_estimate"]
+    assert status["week"]["min"] <= status["week"]["target"] and status["week"]["range"]["from"]["id"] == 1
 
 
-def test_plan_respects_the_study_method():
-    topics = [PlanTopic(1, "A", 1, 0), PlanTopic(2, "B", 2, 0), PlanTopic(3, "C", 3, 0), PlanTopic(4, "D", 2, 1), PlanTopic(5, "E", 1, 3)]
-    days = _days(30)
-    plan = build_plan(topics, days)
-    index = {d: i for i, d in enumerate(days)}
-    by_topic = lambda tid, kind=None: [it for it in plan if it.topic_id == tid and (kind is None or it.kind == kind)]
-    # Studio solo per gli argomenti nuovi; i difficili in due blocchi, uno dopo l'altro.
-    assert [len(by_topic(t, "study")) for t in (1, 2, 3, 4, 5)] == [1, 1, 2, 0, 0]
-    # Ogni ripasso viene dopo lo studio, e il ripasso finale dopo i ripassi.
-    for tid in (1, 2, 3):
-        last_study = max(index[it.day] for it in by_topic(tid, "study"))
-        reviews = [index[it.day] for it in by_topic(tid, "review")]
-        finals = [index[it.day] for it in by_topic(tid, "final")]
-        assert reviews and min(reviews) > last_study and finals and min(finals) > max(reviews)
-    # Più difficile, più ripassi (quanti dipende anche dal tempo rimasto: C è studiato per ultimo).
-    assert len(by_topic(3, "review")) >= len(by_topic(2, "review")) >= len(by_topic(1, "review"))
-    # Già studiato: niente studio, ma ripassi; "sicuro" e facile: niente.
-    assert by_topic(4, "review") and by_topic(5) == []
-    # Interleaving: mai lo stesso argomento due volte nello stesso giorno.
-    pairs = [(it.day, it.topic_id) for it in plan]
-    assert len(pairs) == len(set(pairs))
-    # Gli ultimi giorni prima dell'esame sono ripasso finale.
-    assert {it.kind for it in plan if index[it.day] >= 30 - 2} == {"final"}
-    assert all(it.day in days for it in plan)
+def test_deterministic_and_day_frozen():
+    ex, prefs = [exam(chapters(10))], StudyPrefs()
+    a, state = plan(ex, prefs, [], {}, MON)
+    b, _ = plan(ex, prefs, [], {}, MON)
+    assert a == b
+    # Stesso giorno, stesso stato: il suggerimento non cambia; con un'ora dichiarata si rifà su 60′.
+    again, state = plan(ex, prefs, [], state, MON)
+    assert again["day"] == a["day"]
+    short, _ = plan(ex, prefs, [], state, MON, minutes=60)
+    assert short["day"]["available"] == 60 and sum(s["minutes"] for s in short["day"]["recommended"]) <= 60
 
 
-def test_plan_spreads_the_load():
-    topics = [PlanTopic(i, str(i), 2, 0) for i in range(20)]
-    plan = build_plan(topics, _days(14))
-    per_day = {}
-    for it in plan: per_day[it.day] = per_day.get(it.day, 0) + 1
-    # 20 argomenti medi = 100 passaggi previsti in 14 giorni: capienza ceil(100 / 14) + 1 = 9 al giorno.
-    # Se i giorni sono pieni si salta qualche ripasso intermedio invece di sforare.
-    assert max(per_day.values()) <= 9 and len(plan) <= 100
+def test_recall_opens_session_after_chapters_are_done():
+    units = list(chapters(8))
+    for i in range(3):
+        units[i] = replace(units[i], **sp.first_pass_fields(units[i], MON - timedelta(10 - i)))
+    result, _ = plan([exam(tuple(units))], StudyPrefs(), [], {}, MON)
+    segs = result["day"]["recommended"][0]["segments"]
+    assert segs[0]["kind"] == "recall" and 5 <= segs[0]["minutes"] <= 25
+    # Prima i capitoli più a rischio (finiti prima), poi si riprende dal cap. 4.
+    assert segs[0]["units"][0]["id"] == 1
+    assert new_units(result["day"])[0]["id"] == 4
 
 
-def test_plan_with_few_days_still_covers_everything():
-    topics = [PlanTopic(1, "A", 3, 0), PlanTopic(2, "B", 1, 0)]
-    plan = build_plan(topics, _days(2))
-    assert {it.topic_id for it in plan if it.kind == "study"} == {1, 2}
-    assert build_plan(topics, []) == [] and build_plan([], _days(5)) == []
+def test_missed_day_is_redistributed_or_jolly():
+    ex = [exam(chapters(12))]
+    prefs = StudyPrefs(jolly_per_week=0)
+    _, state = plan(ex, prefs, [], {}, MON)
+    planned_tue = state["week"]["exams"]["1"]["days"][(MON + timedelta(1)).isoformat()]
+    # Lunedì saltato: martedì il target sale (niente lista di arretrati) e c'è un avviso.
+    tue, _ = plan(ex, prefs, [], dict(state), MON + timedelta(1))
+    rec = sum(s["minutes"] for s in tue["day"]["recommended"])
+    assert rec > planned_tue - 5
+    assert any(n["code"] == "redistributed" for n in tue["notices"])
+    # Con un jolly il lunedì perso non pesa sugli altri giorni.
+    with_jolly, _ = plan(ex, StudyPrefs(jolly_per_week=1), [], dict(state), MON + timedelta(1))
+    assert any(n["code"] == "jolly" for n in with_jolly["notices"])
+    assert not any(n["code"] == "redistributed" for n in with_jolly["notices"])
 
 
-def test_plan_avoids_days_already_busy():
-    topics = [PlanTopic(i, str(i), 2, 0) for i in range(6)]
-    days = _days(20)
-    busy = {d: 6 for d in days[:10]}  # prime due settimane già piene per un altro esame
-    plan = build_plan(topics, days, busy)
-    first_half = sum(1 for it in plan if it.day in busy)
-    assert first_half < len(plan) / 2
+def test_week_target_frozen_within_deadband():
+    ex = [exam(chapters(12))]
+    _, state = plan(ex, StudyPrefs(), [], {}, MON)
+    frozen = state["week"]["exams"]["1"]["target"]
+    # Un po' di studio in più lunedì: il target della settimana non si muove.
+    logs = [Log(MON, 30, 1, 1)]
+    _, state2 = plan(ex, StudyPrefs(), logs, dict(state), MON + timedelta(1))
+    assert state2["week"]["exams"]["1"]["target"] == frozen
 
 
-def test_advice_counts_back_study_days():
-    exam = date(2026, 12, 17)  # giovedì
-    topics = [PlanTopic(i, str(i), 2, 0) for i in range(12)]  # 12 medi: 12 studi + 24 ripassi + 12 finali = 48
-    advice = plan_advice(topics, exam, {7})
-    assert (advice.full_items, advice.min_items) == (48, 36)
-    assert (advice.ideal_days, advice.min_days) == (16, 6)  # 48 / 3 al giorno, 36 / 6 al giorno
-    assert advice.ideal_start < advice.latest_start < exam
-    # Contando all'indietro le domeniche non valgono: 6 giorni di studio prima di giovedì 17 partono venerdì 10.
-    assert advice.latest_start == date(2026, 12, 10)
-    # Poco da fare: comunque almeno 10 giorni per lasciare spazio ai ripassi.
-    assert plan_advice([PlanTopic(1, "A", 1, 0)], exam, set()).ideal_days == 10
+def test_pace_learned_from_finished_chapters():
+    units = list(chapters(6))
+    for i in range(3): units[i] = replace(units[i], **sp.first_pass_fields(units[i], MON - timedelta(3 - i)))
+    # 20 pagine a 6 min = 120′ previsti; ne servono 240 (in due sessioni, più il richiamo): lo studente è più lento.
+    logs = [Log(MON - timedelta(3 - i), 120, 1, i + 1) for i in range(3) for _ in range(2)]
+    f = sp.pace_factors(units, logs, StudyPrefs(), 0.2)
+    assert 1.3 < f[1][0] < 2.0 and f[1][1] == 3
+    # Senza dati si resta a 1; la scelta dello studente vince.
+    assert sp.pace_factors(units, [], StudyPrefs(), 0.2)[1] == (1.0, 0)
+    assert sp.pace_factors(units, logs, StudyPrefs(pace_override={1: 3.0}), 0.2)[1][0] == 0.5
 
 
-def test_preferences_shape_the_plan():
-    topics = [PlanTopic(1, "A", 1, 0), PlanTopic(2, "B", 3, 0), PlanTopic(3, "C", 2, 0)]
-    days = _days(20)
-    # Prima i difficili: B è studiato per primo.
-    first = build_plan(topics, days, prefs=PlanPrefs(order="hardest"))[0]
-    assert (first.kind, first.topic_id) == ("study", 2)
-    # Intensità: più alta la soglia del ricordo, più ripassi.
-    count = lambda p: sum(1 for it in build_plan(topics, days, prefs=p) if it.kind == "review")
-    assert count(PlanPrefs(reviews="light")) <= count(PlanPrefs()) < count(PlanPrefs(reviews="intense"))
-    # Fase finale fissata a 5 giorni: i ripassi finali stanno negli ultimi 5.
-    plan = build_plan(topics, days, prefs=PlanPrefs(final_days=5))
-    assert all(days.index(it.day) >= 15 for it in plan if it.kind == "final")
-    # Tetto di 2 attività al giorno rispettato.
-    per_day = {}
-    for it in build_plan(topics, days, prefs=PlanPrefs(per_day=2)): per_day[it.day] = per_day.get(it.day, 0) + 1
-    assert max(per_day.values()) <= 2
+def test_realization_moves_slowly():
+    prefs = StudyPrefs()
+    # Quattro settimane senza studio: la capacità scende, ma al massimo di 0,10 a settimana.
+    rho = sp.realization(prefs, [], set(), MON, MON - timedelta(28), None)
+    assert rho[0] == 0.7
+    # Stessa settimana: non si ricalcola.
+    assert sp.realization(prefs, [], set(), MON + timedelta(3), MON - timedelta(28), {"week": MON.isoformat(), "values": [0.9] * 7}) == [0.9] * 7
 
 
-def test_plan_uses_topic_history():
-    days = _days(20)
-    # Studiato 10 giorni fa e mai ripassato: il ricordo è già sotto soglia, il ripasso arriva subito.
-    old = build_plan([PlanTopic(1, "A", 2, 1, last_seen=START - timedelta(days=10))], days)
-    fresh = build_plan([PlanTopic(1, "A", 2, 1, last_seen=START - timedelta(days=1))], days)
-    first = lambda plan: min(it.day for it in plan if it.kind == "review")
-    assert first(old) == START and first(fresh) > START
-    # Ripassato bene con intervalli lunghi: stabile, solo il ripasso finale.
-    assert {it.kind for it in build_plan([PlanTopic(1, "A", 2, 2, stability=30, last_seen=START)], days)} == {"final"}
-    # Il ripasso finale va prima all'argomento che ricorderebbe peggio all'esame.
-    weak, strong = PlanTopic(1, "A", 3, 1, last_seen=START), PlanTopic(2, "B", 1, 2, stability=15, last_seen=START)
-    finals = [it for it in build_plan([strong, weak], _days(6), prefs=PlanPrefs(final_days=1)) if it.kind == "final"]
-    assert finals[0].topic_id == 1 or len({it.day for it in finals}) == 1
+def test_two_exams_nearest_first_and_focus_days():
+    near = exam(chapters(6, subject=1), days=14, eid=1, subject=1)
+    far = exam(chapters(6, subject=2, start_id=100), days=40, eid=2, subject=2)
+    result, _ = plan([near, far], StudyPrefs(), [], {}, MON)
+    week = {e["exam_id"]: e["week"]["target"] for e in result["exams"]}
+    assert week[1] > week[2] > 0  # modalità focus: più tempo all'esame vicino, l'altro non si ferma
+    # Nei 3 giorni prima dell'esame vicino si studia solo quella materia.
+    day, _ = plan([near, far], StudyPrefs(), [], {}, MON + timedelta(11))
+    assert {s["exam_id"] for s in day["day"]["recommended"]} <= {1}
+    assert any(r["code"] == "focus_days" for r in day["day"]["reasons"])
 
 
-def test_plan_adapts_to_the_student():
-    topics = [PlanTopic(i, str(i), 2, 0) for i in range(8)]
-    days = _days(28)
-    # Limite diverso per giorno: lunedì 1 attività, gli altri giorni 4.
-    weekly = (1, 4, 4, 4, 4, 4, 4)
-    per_day = {}
-    for it in build_plan(topics, days, prefs=PlanPrefs(per_day=4, per_weekday=weekly)): per_day[it.day] = per_day.get(it.day, 0) + 1
-    assert all(count <= weekly[d.isoweekday() - 1] for d, count in per_day.items())
-    # Chi fa il 75% dei task ha un giorno cuscinetto ogni 4: lì il piano non mette nulla.
-    plan = build_plan(topics, days, prefs=PlanPrefs(reliability=0.75))
-    assert not {it.day for it in plan} & {days[3], days[7], days[11]}
-    # Lo storico sposta le date: più lento o meno costante → inizio ideale prima.
-    exam = date(2027, 1, 20)
-    base = plan_advice(topics, exam, set(), prefs=PlanPrefs(unit="minutes"))
-    slow = plan_advice(topics, exam, set(), prefs=PlanPrefs(unit="minutes", pace=1.4))
-    shaky = plan_advice(topics, exam, set(), prefs=PlanPrefs(reliability=0.7))
-    assert slow.ideal_start < base.ideal_start and slow.full_minutes > base.full_minutes
-    assert shaky.ideal_start < plan_advice(topics, exam, set()).ideal_start
+def test_final_phase_simulates_the_exam():
+    done = tuple(replace(u, **sp.first_pass_fields(u, MON - timedelta(20))) for u in chapters(6))
+    result, _ = plan([exam(done, days=5)], StudyPrefs(), [], {}, MON)
+    session = result["day"]["recommended"][0]
+    assert session["phase"] == "final"
+    kinds = [s["kind"] for s in session["segments"]]
+    assert kinds[0] == "recall" and "oral_sim" in kinds
+    # Scritto con temi d'esame: simulazione cronometrata se c'è tempo.
+    paper = Unit(50, "Tema 2024", position=10, kind="past_exam", size=1, size_unit="papers")
+    written, _ = plan([exam(done + (paper,), days=5, exam_type="written")], StudyPrefs(), [], {}, MON, minutes=200)
+    assert "mock_exam" in [s["kind"] for s in written["day"]["recommended"][0]["segments"]]
 
 
-def test_nearest_exam_gets_the_largest_share():
-    a, b, c, d = date(2026, 12, 10), date(2026, 12, 20), date(2027, 1, 10), date(2027, 1, 20)
-    day = date(2026, 12, 1)
-    # Da solo: tutta la giornata. Con altri esami: 1, 1/2, 1/3, 1/4 normalizzati, dal più vicino al più lontano.
-    assert exam_share(day, a, []) == 1
-    assert abs(exam_share(day, a, [b]) - 2 / 3) < 1e-9 and abs(exam_share(day, b, [a]) - 1 / 3) < 1e-9
-    shares = [exam_share(day, e, [x for x in (a, b, c, d) if x != e]) for e in (a, b, c, d)]
-    assert abs(sum(shares) - 1) < 1e-9 and shares == sorted(shares, reverse=True)
-    # Passato l'esame vicino, la fetta torna tutta all'altro.
-    assert exam_share(date(2026, 12, 12), b, [a]) == 1
+def test_infeasible_plan_offers_quantified_options():
+    # 12 capitoli da 40 pagine in 10 giorni: non ci sta; con l'appello di marzo sì.
+    ex = [exam(chapters(12, pages=40), days=10, alt_dates=(MON + timedelta(80),))]
+    state = {}
+    for k in (0, 1):  # infattibile per due valutazioni: si chiede
+        result, state = plan(ex, StudyPrefs(), [], state, MON + timedelta(k) if k else MON)
+    assert result["exams"][0]["feasible"] == "red"
+    decision = result["decision"]
+    assert decision and decision["kind"] == "infeasible"
+    keys = {o["key"] for o in decision["options"]}
+    assert "move_exam" in keys
+    assert sum(o["recommended"] for o in decision["options"]) == 1
+    # Ogni opzione rende il piano fattibile (verificata rieseguendo il motore).
+    move = next(o for o in decision["options"] if o["key"] == "move_exam")
+    assert move["date"] == (MON + timedelta(80)).isoformat()
 
 
-def test_far_exam_studies_mostly_after_the_near_one():
-    topics = [PlanTopic(i, str(i), 2, 0) for i in range(12)]
-    days = _days(40)
-    near = START + timedelta(days=20)
-    share = {d: exam_share(d, START + timedelta(days=41), [near]) for d in days}
-    plan = build_plan(topics, days, exam=START + timedelta(days=41), share=share)
-    before = [it for it in plan if it.day < near]
-    after = [it for it in plan if it.day > near]
-    # Prima dell'esame vicino un terzo della giornata, dopo tutta: il carico si sposta dopo.
-    assert len(before) / 20 < len(after) / 19
-    # Lo stesso piano senza altri esami è uniforme.
-    alone = build_plan(topics, days, exam=START + timedelta(days=41))
-    assert sum(1 for it in alone if it.day < near) > len(before)
-    # Con un'altra prova vicina la data ideale anticipa: quei giorni valgono solo una fetta.
-    exam, many = START + timedelta(days=41), [PlanTopic(i, str(i), 2, 0) for i in range(30)]  # ~40 giorni: oltre l'esame vicino
-    assert plan_advice(many, exam, set(), others=[near]).ideal_start < plan_advice(many, exam, set()).ideal_start
+def test_lighten_keeps_core_and_order():
+    units = tuple(replace(u, importance="extra" if u.id in (9, 10) else "core" if u.id <= 3 else "normal") for u in chapters(10, pages=40))
+    ex = [exam(units, days=12)]
+    opts = sp.options(ex, StudyPrefs(), [0.8] * 7, {1: 1.0}, MON, 1)
+    lighten = next((o for o in opts if o["key"] == "lighten"), None)
+    if lighten:
+        ids = {u["id"]: u["mode"] for u in lighten["units"]}
+        assert not ids.keys() & {1, 2, 3}  # i capitoli core non si toccano
+        assert ids.get(10) in (None, "skip")
+
+
+def test_unsized_and_cut_at_natural_boundaries():
+    # Un capitolo di 20 pagine (120′) in 90′: si taglia a pagine intere, mai un resto sotto i 20′.
+    result, _ = plan([exam(chapters(3))], StudyPrefs(), [], {}, MON, minutes=90)
+    first = new_units(result["day"])[0]
+    assert first["unit"] == "pages" and first["to"] - first["from"] + 1 == first["amount"] and not first["finishes"]
+    left = (20 - first["amount"]) * 6
+    assert left >= sp.MIN_CHUNK
+    # Argomenti con solo il titolo: 60′ di default.
+    only_titles = tuple(Unit(i, f"T{i}", position=i) for i in range(1, 4))
+    r2, _ = plan([exam(only_titles)], StudyPrefs(), [], {}, MON, minutes=200)
+    assert new_units(r2["day"])[0]["id"] == 1
+
+
+def test_rest_day_and_week_levels():
+    sunday = MON + timedelta(6)
+    result, _ = plan([exam(chapters(5))], StudyPrefs(), [], {}, sunday)
+    assert result["day"].get("rest") and not result["day"]["recommended"]
+    light = StudyPrefs(week=["light"] + ["normal"] * 5 + ["off"])
+    assert sp.declared(light, 0) == sp.declared(light, 1) / 2
+
+
+def test_stuck_unit_asks_once_and_not_now_waits_a_week():
+    ex, prefs, state = [exam(chapters(10))], StudyPrefs(), {}
+    for k in range(4):  # suggerito e mai avanzato: al terzo giorno chiede
+        result, state = plan(ex, prefs, [], state, MON + timedelta(k))
+    assert result["decision"]["kind"] == "stuck" and result["decision"]["unit"]["id"] == 1
+    assert {o["key"] for o in result["decision"]["options"]} == {"later", "light", "extra", "keep"}
+    state["dismissed"] = {"1": {"week": MON.isoformat(), "deficit": 0}}
+    result, _ = plan(ex, prefs, [], state, MON + timedelta(3))
+    assert result["decision"] is None
+    # Size non intera quasi finita: mai un intervallo vuoto ("pp. 55–54").
+    u = Unit(1, "x", size=10.4, size_unit="pages", page_from=1, progress=0.97)
+    label = sp._amount_label(u, 30, {})
+    assert label["amount"] >= 1 and label["to"] >= label["from"] and label["finishes"]

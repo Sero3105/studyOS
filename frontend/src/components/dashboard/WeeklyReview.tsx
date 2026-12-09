@@ -6,6 +6,7 @@ import { Button } from '../ui/button'
 import { Spinner } from '../ui/spinner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table'
 import SubjectDot from '../ui/SubjectDot'
+import RoadmapWeek from '../roadmap/RoadmapWeek'
 import { ErrorNotice, LoadingRows } from '../ui/Feedback'
 import { getTasks, updateTask } from '../../services/taskService'
 import type { Task } from '../../services/taskService'
@@ -67,6 +68,8 @@ function WeeklyReview({ onClose }: { onClose: () => void }) {
               sub: review.minutes === review.previousMinutes ? t('review.sameAsLastWeek') : t('review.vsLastWeek', { delta: delta(review.minutes, review.previousMinutes) }),
             },
           ]} />
+
+          <RoadmapWeek />
 
           {review.bySubject.length > 0 && (
             <Table>

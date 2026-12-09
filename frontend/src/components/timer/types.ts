@@ -1,4 +1,5 @@
 import type { SessionKind } from '../../services/sessionService'
+import type { PlanLink } from '../../utils/roadmap'
 
 export interface StudySessionConfig {
   focusMinutes: number
@@ -19,4 +20,6 @@ export interface StudySessionConfig {
   /** Task del Planner da cui è partita la sessione: a fine blocco si propone di chiuderlo. */
   taskId?: number | null
   taskTitle?: string
+  /** Sessione partita dalla tabella di marcia: alla fine si chiede fin dove sei arrivato e cosa ricordavi. */
+  plan?: PlanLink
 }

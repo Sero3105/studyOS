@@ -10,9 +10,6 @@ type Value = boolean | number | number[] | string | string[]
 const KEYS = {
   reviews: 'studyos.reviews',
   timerAlerts: 'studyos.timerAlerts',
-  restDays: 'studyos.restDays',
-  planPrefs: 'studyos.planPrefs',
-  planWeekdays: 'studyos.planWeekdays',
 } as const
 type Name = keyof typeof KEYS | 'theme'
 
@@ -40,39 +37,6 @@ export const setReviewsEnabled = (enabled: boolean): void => save('reviews', ena
 export const timerAlertsEnabled = (): boolean => read(KEYS.timerAlerts) !== '0'
 export const setTimerAlertsEnabled = (enabled: boolean): void => save('timerAlerts', enabled)
 
-/** Giorni della settimana senza studio nel piano d'esame (1 = lunedì ... 7 = domenica). */
-export const restDays = (): number[] => (read(KEYS.restDays) ?? '').split(',').map(Number).filter((d) => d >= 1 && d <= 7)
-export const setRestDays = (days: number[]): void => save('restDays', days)
-
-/**
- * Preferenze del piano d'esame scelte dallo studente (l'algoritmo si adatta a queste).
- * Le scelte in una stringa JSON corta, i giorni liberi a parte come lista di date (il server limita le stringhe a 200 caratteri).
- */
-export interface PlanPrefs {
-  limitUnit: 'auto' | 'tasks' | 'hours'
-  limitValue: number
-  reviews: 'light' | 'standard' | 'intense'
-  finalDays: number // 0 = automatico
-  restBeforeExam: boolean
-  order: 'course' | 'hardest'
-  studyMinutes: 25 | 50 | 90
-  weekdayLimits: (number | null)[] // lunedì..domenica, stessa unità del limite; null = come il limite
-  adapt: boolean // adatta durate e date allo storico
-  focusDays: number // giorni prima di ogni esame riservati a quella materia
-}
-const NO_WEEKDAY_LIMITS = [null, null, null, null, null, null, null]
-export const PLAN_DEFAULTS: PlanPrefs = { limitUnit: 'auto', limitValue: 4, reviews: 'standard', finalDays: 0, restBeforeExam: false, order: 'course', studyMinutes: 50, weekdayLimits: NO_WEEKDAY_LIMITS, adapt: true, focusDays: 3 }
-export function planPrefs(): PlanPrefs {
-  const stored = (read(KEYS.planWeekdays) ?? '').split(',').map((v) => Number(v) > 0 ? Number(v) : null)
-  const weekdayLimits = stored.length === 7 ? stored : NO_WEEKDAY_LIMITS
-  try { return { ...PLAN_DEFAULTS, ...JSON.parse(read(KEYS.planPrefs) ?? '{}'), weekdayLimits } } catch { return { ...PLAN_DEFAULTS, weekdayLimits } }
-}
-export function setPlanPrefs({ weekdayLimits, ...rest }: PlanPrefs): void {
-  save('planPrefs', JSON.stringify(rest))
-  // Stringa "2,,,,,4,": il server accetta liste solo di interi, i limiti in ore possono essere 1,5.
-  save('planWeekdays', weekdayLimits.map((v) => v ?? '').join(','))
-}
-
 /** Tema: lo applica `utils/theme`, qui solo il salvataggio sul server. */
 export function chooseTheme(theme: Theme): void {
   setTheme(theme)
@@ -87,7 +51,7 @@ export function chooseTheme(theme: Theme): void {
 export async function syncPreferences(): Promise<void> {
   const server = await apiRequest<Partial<Record<Name, Value>>>('/settings')
   if (Object.keys(server).length === 0) {
-    const local: Partial<Record<Name, Value>> = { reviews: reviewsEnabled(), timerAlerts: timerAlertsEnabled(), restDays: restDays(), theme: getTheme() }
+    const local: Partial<Record<Name, Value>> = { reviews: reviewsEnabled(), timerAlerts: timerAlertsEnabled(), theme: getTheme() }
     await apiRequest('/settings', { method: 'PATCH', body: JSON.stringify(local) })
     return
   }

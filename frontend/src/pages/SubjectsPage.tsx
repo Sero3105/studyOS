@@ -25,20 +25,19 @@ import SubjectExam from '../components/exams/SubjectExam'
 import { EmptyState, ErrorNotice, LoadingRows } from '../components/ui/Feedback'
 import type { StudySessionConfig } from '../components/timer/types'
 import { createTopic, deleteSubject, deleteTopic, getSubjects, SUBJECT_COLORS, subjectColor, updateSubject, updateTopic } from '../services/subjectService'
-import type { Difficulty, Mastery, Subject, SubjectColor, Topic } from '../services/subjectService'
+import type { Difficulty, Mastery, Subject, SubjectColor, Topic, TopicPatch } from '../services/subjectService'
 import SubjectDot from '../components/ui/SubjectDot'
 import { SUBJECT_BG } from '@/lib/subjectColors'
 import { getStatsSummary } from '../services/statsService'
 import { exportNotesVault } from '../services/dataService'
-import { createExam, deleteExam, getExams, planExam, updateExam } from '../services/examService'
-import type { CreateExamPayload, Exam, PlanRequest } from '../services/examService'
+import { createExam, deleteExam, getExams, updateExam } from '../services/examService'
+import type { CreateExamPayload, Exam } from '../services/examService'
 import { getSessions } from '../services/sessionService'
 import type { StudySession } from '../services/sessionService'
 import { getCards, getMistakes } from '../services/cardService'
 import type { Card as FlashCard, Mistake } from '../services/cardService'
 import { getTasks } from '../services/taskService'
 import type { Task } from '../services/taskService'
-import { ApiError } from '../services/apiClient'
 import type { TranslationKey } from '../i18n/translations'
 import { examReadiness, topicCoverage } from '../utils/planning'
 import { daysUntil, relativeDay, todayIso, urgencyClass } from '../utils/dates'
@@ -49,8 +48,8 @@ import { errorMessage } from '../utils/errors'
 import { useListMotion } from '../hooks/useListMotion'
 import { archivedSubjectIds } from '../utils/grades'
 import { useLanguage } from '../i18n/useLanguage'
-import PlanResultModal from '../components/exams/PlanResultModal'
-import type { PlanResult } from '../components/exams/PlanResultModal'
+import TopicMaterial from '../components/roadmap/TopicMaterial'
+import IndexImport from '../components/roadmap/IndexImport'
 // marked + KaTeX pesano: si scaricano solo aprendo l'anteprima di una nota.
 const MarkdownPreview = lazy(() => import('../components/MarkdownPreview'))
 
@@ -80,7 +79,6 @@ function SubjectsPage() {
   const [error, setError] = useState('')
   const [topicTitle, setTopicTitle] = useState('')
   const [exams, setExams] = useState<Exam[]>([])
-  const [planResult, setPlanResult] = useState<PlanResult | null>(null)
   // Dati di contorno per prontezza, copertura e numeri della materia (timer, storico, flashcard).
   const [extra, setExtra] = useState<{ sessions: StudySession[]; cards: FlashCard[]; tasks: Task[]; mistakes: Mistake[] }>({ sessions: [], cards: [], tasks: [], mistakes: [] })
   const [examDialog, setExamDialog] = useState<{ mode: 'new' } | { mode: 'add'; subject: Subject } | { mode: 'edit'; exam: Exam } | null>(null)
@@ -160,17 +158,6 @@ function SubjectsPage() {
   const removeExam = (exam: Exam) =>
     run(async () => { await deleteExam(exam.id); setExams((list) => list.filter((x) => x.id !== exam.id)) }, t('exams.deleteError'))
 
-  // Esito del piano in un pop-up: si vede subito se è stato creato, quante attività e in che periodo.
-  const planFor = async (exam: Exam, request: PlanRequest) => {
-    try {
-      setPlanResult({ subject: exam.subject, tasks: await planExam(exam.id, request) })
-    } catch (e) {
-      const code = e instanceof ApiError && e.status === 422 ? e.message : ''
-      const message = code === 'no_subject' || code === 'too_close' ? t(`exams.plan.${code}` as TranslationKey, { subject: exam.subject }) : errorMessage(e, t('exams.planError'))
-      setPlanResult({ subject: exam.subject, error: message })
-    }
-  }
-
   const addTopic = async (event: FormEvent) => {
     event.preventDefault()
     const title = topicTitle.trim()
@@ -223,6 +210,24 @@ function SubjectsPage() {
   // Facile → media → difficile → facile: pesa nel piano d'esame.
   const cycleDifficulty = (subjectId: number, topic: Topic) =>
     void run(async () => replaceTopic(subjectId, await updateTopic(topic.id, { difficulty: ((topic.difficulty % 3) + 1) as Difficulty })), t('subjects.updateTopicError'))
+
+  const patchTopic = (subjectId: number, topic: Topic, patch: TopicPatch) =>
+    void run(async () => replaceTopic(subjectId, await updateTopic(topic.id, patch)), t('subjects.updateTopicError'))
+
+  // Ordine del corso: scambia la posizione con l'argomento sopra o sotto (la tabella di marcia segue quest'ordine).
+  const moveTopic = (subject: Subject, index: number, direction: -1 | 1) => {
+    const a = subject.topics[index], b = subject.topics[index + direction]
+    if (!b) return
+    const [pa, pb] = a.position === b.position ? [index + direction, index] : [b.position, a.position]
+    const topics = subject.topics.map((x) => (x.id === a.id ? { ...x, position: pa } : x.id === b.id ? { ...x, position: pb } : x))
+      .sort((x, y) => x.position - y.position || x.id - y.id)
+    setSubjects((s) => s.map((x) => (x.id === subject.id ? { ...x, topics } : x)))
+    void run(async () => {
+      // Se uno dei due fallisce si rilegge l'ordine vero dal server.
+      try { await Promise.all([updateTopic(a.id, { position: pa }), updateTopic(b.id, { position: pb })]) }
+      catch (e) { getSubjects().then(setSubjects).catch(() => {}); throw e }
+    }, t('subjects.updateTopicError'))
+  }
 
   const openNotes = (topic: Topic) => {
     setNotesPreview(false)
@@ -406,8 +411,8 @@ function SubjectsPage() {
                   onAdd={() => setExamDialog({ mode: 'add', subject: selected })}
                   onEdit={(exam) => setExamDialog({ mode: 'edit', exam })}
                   onDelete={removeExam}
-                  onPlan={planFor}
-                  topicsKey={selected.topics.map((x) => `${x.id}:${x.mastery}:${x.difficulty}`).join(',')}
+                  onPlanSaved={(updated) => setExams((list) => list.map((x) => (x.id === updated.id ? updated : x)))}
+                  topicsKey={selected.topics.map((x) => `${x.id}:${x.position}:${x.mastery}:${x.difficulty}:${x.size}:${x.mode}:${x.progress}`).join(',')}
                   onOutcome={recordOutcome}
                 />
 
@@ -436,6 +441,7 @@ function SubjectsPage() {
                   <Button type="submit" variant="secondary" disabled={!topicTitle.trim()}>
                     <Plus data-icon="inline-start" aria-hidden="true" /> {t('common.add')}
                   </Button>
+                  <IndexImport subjectId={selected.id} onImported={(added) => setSubjects((s) => s.map((x) => (x.id === selected.id ? { ...x, topics: [...x.topics, ...added] } : x)))} />
                 </form>
 
                 {selected.topics.length === 0 ? (
@@ -444,7 +450,7 @@ function SubjectsPage() {
                   </EmptyState>
                 ) : (
                   <ul className="-mx-2 flex flex-col">
-                    {selected.topics.map((topic) => (
+                    {selected.topics.map((topic, index) => (
                       <li ref={topicRows.ref(topic.id)} className={cn('group/topic flex flex-wrap items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/40', topicRows.enter(topic.id))} key={topic.id}>
                         <Badge asChild variant={MASTERY_TONE[topic.mastery]} className="h-7 w-28 shrink-0 justify-center duration-300">
                           <button
@@ -496,6 +502,8 @@ function SubjectsPage() {
                           <span className={reveal}>
                             <ConfirmButton label={t('subjects.deleteTopicLabel', { title: topic.title })} onConfirm={() => removeTopic(selected.id, topic.id)} />
                           </span>
+                          <TopicMaterial topic={topic} first={index === 0} last={index === selected.topics.length - 1}
+                            onChange={(patch) => patchTopic(selected.id, topic, patch)} onMove={(direction) => moveTopic(selected, index, direction)} />
                           <Badge asChild variant="outline" className="h-7 w-24 justify-start gap-1.5">
                             <button
                               type="button"
@@ -605,9 +613,6 @@ function SubjectsPage() {
             graded: examDialog.exam.graded,
           } : undefined}
         />
-      )}
-      {planResult && (
-        <PlanResultModal result={planResult} onClose={() => setPlanResult(null)} onOpenCalendar={() => { setPlanResult(null); navigate('/calendar') }} />
       )}
     </div>
   )

@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import JSON, Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Text, Time, false, true
+from sqlalchemy import JSON, Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String, Text, Time, false, true
 from sqlalchemy.orm import relationship
 from database import Base
 
@@ -23,6 +23,13 @@ class Exam(Base):
     graded = Column(Boolean, nullable=False, default=True, server_default=true())
     # Giorni liberi del piano di questo esame (date ISO): valgono solo per lui, non per gli altri esami.
     plan_days_off = Column(JSON, nullable=False, default=list, server_default='[]')
+    # Tabella di marcia: l'esame ci entra quando ha plan_start.
+    exam_type = Column(String(16), nullable=False, default='oral', server_default='oral')  # oral, written, written_oral
+    priority = Column(Integer, nullable=False, default=2, server_default='2')  # 1 bassa, 2 normale, 3 alta
+    alt_dates = Column(JSON, nullable=False, default=list, server_default='[]')  # appelli successivi (date ISO)
+    plan_start = Column(Date, nullable=True)
+    final_days = Column(Integer, nullable=True)  # giorni di ripasso finale scelti; NULL = automatico
+    plan_buffer = Column(Float, nullable=True)  # margine in minuti, fissato all'avvio del piano
     created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
     user = relationship('User', back_populates='exams')

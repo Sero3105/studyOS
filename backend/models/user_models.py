@@ -54,6 +54,10 @@ class User(Base):
     # Preferenze dell'interfaccia (CFU, giorni liberi, avvisi...): seguono l'utente su ogni browser e nel backup.
     preferences = Column(JSON, nullable=True)
 
+    # Tabella di marcia: preferenze scelte dallo studente e stato congelato (settimana, giorno, ritmo reale).
+    plan_prefs = Column(JSON, nullable=True)
+    plan_state = Column(JSON, nullable=True)
+
     auth_sessions = relationship(
         "AuthSession", back_populates="user", cascade="all, delete-orphan"
     )

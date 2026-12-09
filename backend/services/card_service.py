@@ -5,6 +5,7 @@ from models.card_models import Card, Mistake
 from schemas.card_schemas import BulkResult, CardBulk, CardCreate, CardReview, MistakeCreate, MistakeUpdate
 from services.spaced_repetition import next_interval
 from services.subject_service import _owned_topic
+from services.plan_service import mark_mistake
 
 def list_cards(user_id: int, db: Session) -> list[Card]:
     return list(db.scalars(select(Card).where(Card.user_id == user_id).order_by(Card.due_date, Card.id)))
@@ -49,7 +50,8 @@ def list_mistakes(user_id: int, db: Session) -> list[Mistake]:
     return list(db.scalars(select(Mistake).where(Mistake.user_id == user_id).order_by(Mistake.created_at.desc(), Mistake.id.desc())))
 
 def create_mistake(data: MistakeCreate, user_id: int, db: Session) -> Mistake:
-    _owned_topic(data.topic_id, user_id, db)
+    topic = _owned_topic(data.topic_id, user_id, db)
+    mark_mistake(topic, date.today())
     mistake = Mistake(user_id=user_id, **data.model_dump())
     db.add(mistake); db.commit(); db.refresh(mistake)
     return mistake

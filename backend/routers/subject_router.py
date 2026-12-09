@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from dependencies.auth_dependency import get_current_user
 from dependencies.database_dependency import get_db
 from models.user_models import User
-from schemas.subject_schemas import SubjectCreate, SubjectResponse, SubjectUpdate, TopicCreate, TopicResponse, TopicUpdate
+from schemas.subject_schemas import SubjectCreate, SubjectResponse, SubjectUpdate, TopicCreate, TopicImport, TopicResponse, TopicUpdate
 from services import subject_service
 
 router = APIRouter(tags=['Subjects'])
@@ -43,3 +43,9 @@ def update_topic(topic_id: int, data: TopicUpdate, user: User = Depends(get_curr
 def delete_topic(topic_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     try: subject_service.delete_topic(topic_id, user.id, db)
     except LookupError as error: _404(error)
+
+@router.post('/subjects/{subject_id}/topics/import', response_model=list[TopicResponse], status_code=status.HTTP_201_CREATED)
+def import_topics(subject_id: int, data: TopicImport, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    try: return subject_service.import_topics(subject_id, data, user.id, db)
+    except LookupError as error: _404(error)
+    except ValueError: raise HTTPException(status_code=422, detail='empty')

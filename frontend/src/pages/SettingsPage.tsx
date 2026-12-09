@@ -4,9 +4,10 @@ import { Copy, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import PageHeader from '../components/ui/PageHeader'
+import RoadmapPrefs from '../components/roadmap/RoadmapPrefs'
 import { Button } from '../components/ui/button'
 import { Card, CardContent } from '../components/ui/card'
-import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '../components/ui/field'
+import { Field, FieldGroup, FieldLabel } from '../components/ui/field'
 import { Input } from '../components/ui/input'
 import { Switch } from '../components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
@@ -22,7 +23,7 @@ import type { LinkKind } from '../services/shareService'
 import { changePassword, deleteAccount } from '../services/accountService'
 import { ApiError } from '../services/apiClient'
 import { notificationsSupported, remindersEnabled, runDeadlineReminders, setRemindersEnabled } from '../utils/reminders'
-import { chooseTheme as saveTheme, restDays, reviewsEnabled, setRestDays, setReviewsEnabled, setTimerAlertsEnabled, timerAlertsEnabled } from '../utils/preferences'
+import { chooseTheme as saveTheme, reviewsEnabled, setReviewsEnabled, setTimerAlertsEnabled, timerAlertsEnabled } from '../utils/preferences'
 import { getTheme } from '../utils/theme'
 import type { Theme } from '../utils/theme'
 import { validatePassword } from '../utils/password'
@@ -191,9 +192,6 @@ function SettingsPage() {
   const [reminders, setReminders] = useState(remindersEnabled)
   const [reviews, setReviews] = useState(reviewsEnabled)
   const [timerAlerts, setTimerAlerts] = useState(timerAlertsEnabled)
-  const [rest, setRest] = useState(restDays)
-  // 1-7 gennaio 2024 = lunedì-domenica: nomi dei giorni nella lingua scelta.
-  const weekdayName = (day: number) => new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(2024, 0, day))
   const [theme, setThemeState] = useState(getTheme)
 
   const run: Run = async (action, fallback) => {
@@ -280,14 +278,8 @@ function SettingsPage() {
             </Section>
 
 
-            <Section id="settings-plan-title" title={t('settings.planTitle')} description={t('settings.planDescription')}>
-              <FieldSet className="gap-2">
-                <FieldLegend variant="label">{t('settings.restDays')}</FieldLegend>
-                <ToggleGroup type="multiple" variant="outline" spacing={0} value={rest.map(String)} onValueChange={(values) => { const next = values.map(Number).sort(); setRestDays(next); setRest(next) }} className="w-full max-w-md [&>*]:flex-1 [&>*]:px-0">
-                  {[1, 2, 3, 4, 5, 6, 7].map((day) => <ToggleGroupItem key={day} value={String(day)} className={choiceItem}>{weekdayName(day)}</ToggleGroupItem>)}
-                </ToggleGroup>
-              </FieldSet>
-              {rest.length > 0 && <p className="text-xs text-muted-foreground">{t('settings.restDaysSummary', { days: rest.map(weekdayName).join(', ') })}</p>}
+            <Section id="settings-plan-title" title={t('roadmap.prefs.title')} description={t('roadmap.prefs.description')}>
+              <RoadmapPrefs />
             </Section>
           </CardContent></Card>
         </TabsContent>

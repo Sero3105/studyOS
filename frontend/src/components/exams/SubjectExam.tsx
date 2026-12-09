@@ -3,12 +3,12 @@ import { cn } from '@/lib/utils'
 import { Button } from '../ui/button'
 import { ExamActions, StatusTag } from './ExamParts'
 import OutcomePrompt from './OutcomePrompt'
-import PlanStarter from './PlanStarter'
+import ExamRoadmap from '../roadmap/ExamRoadmap'
 import ReadinessMeter from './ReadinessMeter'
 import CoverageMap from './CoverageMap'
 import type { ExamCoverage } from './CoverageMap'
 import { isDated } from '../../services/examService'
-import type { Exam, PlanRequest } from '../../services/examService'
+import type { Exam } from '../../services/examService'
 import type { Readiness } from '../../utils/planning'
 import { daysUntil, formatDay, urgencyClass } from '../../utils/dates'
 import { useLanguage } from '../../i18n/useLanguage'
@@ -21,15 +21,16 @@ interface SubjectExamProps {
   onAdd: () => void
   onEdit: (exam: Exam) => void
   onDelete: (exam: Exam) => Promise<void>
-  onPlan: (exam: Exam, request: PlanRequest) => Promise<void>
-  /** Cambia con argomenti, stato e difficoltà: i suggerimenti del piano si ricalcolano. */
+  /** L'esame è entrato o uscito dalla tabella di marcia (o ne sono cambiati i dati). */
+  onPlanSaved: (exam: Exam) => void
+  /** Cambia con argomenti, materiale e stato: la proiezione della tabella di marcia si ricalcola. */
   topicsKey: string
   /** Salva una modifica dell'esame (esito, giorni liberi del piano); `failure` è il messaggio se non riesce. */
   onOutcome: (request: () => Promise<Exam>, failure?: TranslationKey) => Promise<void>
 }
 
 /** L'esame della materia, dentro la sua scheda: conto alla rovescia, prontezza, copertura; superato → archivio. */
-function SubjectExam({ exams, readiness, coverage, onAdd, onEdit, onDelete, onPlan, onOutcome, topicsKey }: SubjectExamProps) {
+function SubjectExam({ exams, readiness, coverage, onAdd, onEdit, onDelete, onPlanSaved, onOutcome, topicsKey }: SubjectExamProps) {
   const { t, locale } = useLanguage()
   const open = exams.filter((e) => e.status === 'planned' || e.status === 'in_progress')
   const awaiting = open.filter((e) => isDated(e) && daysUntil(e.exam_date) < 0)
@@ -80,7 +81,7 @@ function SubjectExam({ exams, readiness, coverage, onAdd, onEdit, onDelete, onPl
               </ul>
             </div>
           </div>
-          {isDated(active) && daysUntil(active.exam_date) > 1 && <PlanStarter key={active.id} exam={active} topicsKey={topicsKey} onPlan={onPlan} onSave={onOutcome} />}
+          {isDated(active) && daysUntil(active.exam_date) > 1 && <ExamRoadmap key={active.id} exam={active} topicsKey={topicsKey} onSaved={onPlanSaved} onSave={onOutcome} />}
           {readiness && <ReadinessMeter readiness={readiness} />}
           {coverage && <CoverageMap coverage={coverage} />}
         </>

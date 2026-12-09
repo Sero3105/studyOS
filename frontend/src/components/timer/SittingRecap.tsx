@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, ListPlus } from 'lucide-react'
 import SittingChecklist from './SittingChecklist'
+import RoadmapClose from '../roadmap/RoadmapClose'
 import Figures from '../ui/Figures'
 import { Button } from '../ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
@@ -87,8 +88,10 @@ function SittingRecap() {
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
+        {config.plan && <RoadmapClose plan={config.plan} onClose={clear} />}
         <SittingChecklist />
-        {left.length > 0 && (
+        {/* Sessione della tabella di marcia: ciò che resta lo ripropone lei domani, niente task. */}
+        {!config.plan && left.length > 0 && (
           <div className="flex flex-col gap-2" aria-live="polite">
             {tasks === 'done' ? (
               <p className="flex items-center gap-2 text-sm text-success" role="status"><Check className="size-4" aria-hidden="true" /> {t('sitting.tasksCreated', { count: left.length })}</p>
@@ -101,8 +104,8 @@ function SittingRecap() {
           </div>
         )}
         <DistractionList />
-        <Button size="lg" onClick={clear} className="w-full">
-          <Check data-icon="inline-start" aria-hidden="true" /> {t('sitting.close')}
+        <Button size={config.plan ? 'default' : 'lg'} variant={config.plan ? 'ghost' : 'default'} onClick={clear} className="w-full">
+          {!config.plan && <Check data-icon="inline-start" aria-hidden="true" />} {t(config.plan ? 'roadmap.close.skip' : 'sitting.close')}
         </Button>
       </div>
     </div>
