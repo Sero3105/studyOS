@@ -252,8 +252,13 @@ def test_plan_start_holds_back_time_and_forecast_walks_course_order():
     assert ex[1].date.isoformat() not in [d["date"] for d in days if any(i["exam_id"] == 2 for i in d["items"])]  # giorno d'esame libero
 
 
-def test_forecast_today_subtracts_what_is_done():
-    ev = sp.evaluate([exam(chapters(10))], StudyPrefs(), [sp.RHO0] * 7, {}, MON)
-    full = sp.forecast(ev, {}, MON, 7)[0]
-    done = sp.forecast(ev, {}, MON, 7, [Log(MON, 600, 1, 1, "study", 3)])[0]
-    assert full["date"] == MON.isoformat() and done["date"] != MON.isoformat()
+def test_time_studied_today_is_not_counted_twice():
+    # Oggi già studiato (su materiale già segnato come fatto): il materiale che resta va nei giorni dopo, tutto.
+    ex = [exam(chapters(4), days=12)]
+    ev = sp.evaluate(ex, StudyPrefs(), [sp.RHO0] * 7, {}, MON, used=600)
+    days = sp.forecast(ev, {}, MON, 30)
+    assert days[0]["date"] != MON.isoformat()  # oggi non resta niente
+    pages = [u for d in days for i in d["items"] if i["phase"] == "first" for u in i["units"]]
+    assert pages[-1]["id"] == 4 and pages[-1]["to"] == 80 and pages[-1]["finishes"]  # fino all'ultima pagina
+    result, _ = plan(ex, StudyPrefs(), [Log(MON, 600, 1, 1, "study", 3)], {}, MON)
+    assert not result["day"]["recommended"]

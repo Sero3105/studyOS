@@ -386,15 +386,19 @@ class Evaluation:
     tight: Allocation  # prima passata entro T1' (margine intatto)
     loose: Allocation  # prima passata entro T1 (margine usato)
     feasible: dict  # esame → 'green' | 'yellow' | 'red'
+    used: float = 0.0  # minuti già studiati oggi (tutte le materie)
 
 
-def evaluate(exams: list[ExamIn], prefs, rho: list[float], f: dict, today: date) -> Evaluation:
+def evaluate(exams: list[ExamIn], prefs, rho: list[float], f: dict, today: date, used: float = 0.0) -> Evaluation:
+    """`used`: minuti già studiati oggi. Il lavoro che resta (dai progressi salvati) va nel tempo che resta: le quote di oggi
+    sono al netto di quanto fatto, altrimenti quei minuti contano due volte e il materiale in coda non trova posto."""
     cap = capacity_fn(prefs, rho, {e.date for e in exams})
+    free = (lambda d: max(0.0, cap(d) - used) if d == today else cap(d)) if used else cap
     tls = [timeline(e, cap, prefs, f, today) for e in exams]
     owner = focus_owner(tls, cap, prefs, today)
-    tight, loose = shares(tls, cap, owner, prefs, today, False), shares(tls, cap, owner, prefs, today, True)
+    tight, loose = shares(tls, free, owner, prefs, today, False), shares(tls, free, owner, prefs, today, True)
     feasible = {t.exam.id: 'red' if t.exam.id in loose.short else 'yellow' if t.exam.id in tight.short else 'green' for t in tls}
-    return Evaluation(tls, cap, owner, tight, loose, feasible)
+    return Evaluation(tls, cap, owner, tight, loose, feasible, used)
 
 
 # ---------------------------------------------------------------- previsione per il calendario
@@ -412,7 +416,7 @@ def _span(u, used: float, take: float, left: float) -> dict:
     return out
 
 
-def forecast(ev: Evaluation, f: dict, today: date, horizon: int = 60, logs: list[Log] = ()) -> list[dict]:
+def forecast(ev: Evaluation, f: dict, today: date, horizon: int = 60) -> list[dict]:
     """Cosa c'è da fare ogni giorno, dalle stesse quote del piano: capitoli in ordine (prima passata) o fase finale.
     È una previsione, non un impegno: si ricalcola a ogni apertura, come il resto della tabella di marcia."""
     days: dict = defaultdict(list)
@@ -421,8 +425,7 @@ def forecast(ev: Evaluation, f: dict, today: date, horizon: int = 60, logs: list
         share = _alloc(ev, t.exam.id).share[t.exam.id]
         queue = [[u, est_left(u, f), 0.0] for u in sorted(t.exam.units, key=lambda u: u.position) if est_left(u, f) > 0]
         for d in sorted(share):
-            # Oggi conta solo quello che resta, come nella schermata Oggi.
-            m = share[d] - (_logged(logs, t.exam.subject_id, today, today + timedelta(1)) if d == today else 0)
+            m = share[d]  # oggi: già al netto di quanto studiato (vedi evaluate)
             if m < 10 or d > end: continue
             item = {'exam_id': t.exam.id, 'subject_id': t.exam.subject_id, 'exam': t.exam.title,
                     'phase': 'final' if d >= t.T1 or not queue else 'first', 'minutes': _r5(m), 'units': []}
@@ -595,7 +598,7 @@ def _week(ev: Evaluation, state: dict, logs: list[Log], today: date, notices: li
     for t in ev.tls:
         key = str(t.exam.id)
         alloc = _alloc(ev, t.exam.id)
-        done = _logged(logs, t.exam.subject_id, monday, today)
+        done = _logged(logs, t.exam.subject_id, monday, today + timedelta(1))
         days = {d.isoformat(): round(alloc.share[t.exam.id].get(d, 0.0)) for d in week_days}
         target = done + sum(days.values())
         low = done + sum(ev.loose.share[t.exam.id].get(d, 0.0) for d in week_days)
@@ -603,7 +606,7 @@ def _week(ev: Evaluation, state: dict, logs: list[Log], today: date, notices: li
         if cur is None:
             last = prev.get(str(t.exam.id), {}).get('target')
             if fresh and last and ev.feasible[t.exam.id] == 'green':
-                room = done + sum(ev.cap(d) for d in week_days)
+                room = done + sum(ev.cap(d) for d in week_days) - ev.used
                 target = max(target, min(0.9 * last, room))
             out[key] = {'target': round(target), 'min': round(min(low, target)), 'days': days}
         elif abs(target - cur['target']) > DEADBAND * max(cur['target'], 30):
@@ -635,7 +638,7 @@ def plan(exams: list[ExamIn], prefs, logs: list[Log], state: dict | None, today:
     units = [u for e in exams for u in e.units]
     pace = pace_factors(units, logs, prefs, RECALL[prefs.recall_share])
     f = {s: v[0] for s, v in pace.items()}
-    ev = evaluate(exams, prefs, rho, f, today)
+    ev = evaluate(exams, prefs, rho, f, today, sum(s.minutes for s in logs if s.day == today))
     notices: list[dict] = []
     week = _week(ev, state, logs, today, notices, prefs)
     jolly, missed = _jolly_days(ev, logs, today, prefs, since)
@@ -644,7 +647,7 @@ def plan(exams: list[ExamIn], prefs, logs: list[Log], state: dict | None, today:
     for t in ev.tls:
         wk = week[str(t.exam.id)]
         monday = _monday(today)
-        done_before = _logged(logs, t.exam.subject_id, monday, today)
+        done_before = _logged(logs, t.exam.subject_id, monday, today + timedelta(1))
         absorbed = sum(wk['days'].get(d.isoformat(), 0) for d in jolly)
         alloc = _alloc(ev, t.exam.id)
         weights = {d: alloc.share[t.exam.id].get(d, 0.0) for d in _days(today, monday + timedelta(7))}
@@ -673,8 +676,7 @@ def _day(ev: Evaluation, targets: dict, prefs, f, logs, state, today, minutes, e
     available = minutes if minutes is not None else round(ev.cap(today))
     M = max(0, available - logged_today)
     by_id = {t.exam.id: t for t in ev.tls}
-    done_today = {t.exam.id: _logged(logs, t.exam.subject_id, today, today + timedelta(1)) for t in ev.tls}
-    left = {eid: max(0.0, v - done_today[eid]) for eid, v in targets.items()}
+    left = targets  # già al netto di quanto studiato oggi
     focus = ev.owner.get(today)
     reasons = []
     if focus is not None and focus in by_id: reasons.append({'code': 'focus_days', 'exam': by_id[focus].exam.title})
@@ -792,9 +794,9 @@ def _deficit(ev: Evaluation, eid: int) -> float:
     return ev.loose.short.get(eid, 0.0)
 
 
-def options(exams: list[ExamIn], prefs, rho, f, today: date, eid: int) -> list[dict]:
+def options(exams: list[ExamIn], prefs, rho, f, today: date, eid: int, used: float = 0.0) -> list[dict]:
     """Menu quando il piano non ci sta più: opzioni quantificate, ognuna verificata rieseguendo il motore. Mai scelte da sole [E: Horvitz]."""
-    base = evaluate(exams, prefs, rho, f, today)
+    base = evaluate(exams, prefs, rho, f, today, used)
     deficit = _deficit(base, eid)
     if deficit <= 0: return []
     t = next(t for t in base.tls if t.exam.id == eid)
@@ -807,18 +809,18 @@ def options(exams: list[ExamIn], prefs, rho, f, today: date, eid: int) -> list[d
         active = sum(1 for x in prefs.week if x != 'off')
         hours = round(prefs.weekly_hours + extra * active / 60, 1)
         p2 = prefs.model_copy(update={'weekly_hours': hours, 'preset': 'custom'})
-        if fixed(evaluate(exams, p2, rho, f, today)):
+        if fixed(evaluate(exams, p2, rho, f, today, used)):
             out.append({'key': 'more_time', 'minutes': extra, 'weekly_hours': hours, 'apply': {'prefs': {'weekly_hours': hours, 'preset': 'custom'}}})
     for wd in range(7):  # A2. un giorno libero in più di studio
         if prefs.week[wd] != 'off': continue
         week = list(prefs.week); week[wd] = 'normal'
         p2 = prefs.model_copy(update={'week': week, 'preset': 'custom'})
-        if fixed(evaluate(exams, p2, rho, f, today)):
+        if fixed(evaluate(exams, p2, rho, f, today, used)):
             out.append({'key': f'add_day_{wd}', 'weekday': wd, 'apply': {'prefs': {'week': week, 'preset': 'custom'}}}); break
     p2 = prefs.model_copy(update={'final_phase': 'short', 'recall_share': 'light'})  # B. meno ripasso
     if (prefs.final_phase, prefs.recall_share) != ('short', 'light'):
         ex2 = [replace(e, final_days=None) if e.id == eid else e for e in exams]
-        ev2 = evaluate(ex2, p2, rho, f, today)
+        ev2 = evaluate(ex2, p2, rho, f, today, used)
         if fixed(ev2):
             t2 = next(x for x in ev2.tls if x.exam.id == eid)
             out.append({'key': 'less_review', 'final_days': len([d for d in t.days if d >= t.T1]),
@@ -836,17 +838,17 @@ def options(exams: list[ExamIn], prefs, rho, f, today: date, eid: int) -> list[d
         if saved >= deficit: break
     if changes and saved >= deficit:
         ex2 = [replace(e, units=tuple(replace(u, mode=changes.get(u.id, u.mode)) for u in e.units)) if e.id == eid else e for e in exams]
-        if fixed(evaluate(ex2, prefs, rho, f, today)):
+        if fixed(evaluate(ex2, prefs, rho, f, today, used)):
             out.append({'key': 'lighten', 'hours': round(saved / 60, 1),
                         'units': [{'id': u.id, 'title': u.title, 'mode': changes[u.id]} for u in t.exam.units if u.id in changes],
                         'apply': {'units': {str(k): {'mode': v} for k, v in changes.items()}}})
     for alt in sorted(d for d in t.exam.alt_dates if d > t.exam.date):  # D. appello successivo
         ex2 = [replace(e, date=alt) if e.id == eid else e for e in exams]
-        if fixed(evaluate(ex2, prefs, rho, f, today)):
+        if fixed(evaluate(ex2, prefs, rho, f, today, used)):
             out.append({'key': 'move_exam', 'date': alt.isoformat(), 'apply': {'exam': {'exam_date': alt.isoformat()}}}); break
     if len(exams) > 1:  # E. altra modalità con più esami
         mode = 'parallel' if prefs.multi_exam_mode == 'focus' else 'focus'
-        if fixed(evaluate(exams, prefs.model_copy(update={'multi_exam_mode': mode}), rho, f, today)):
+        if fixed(evaluate(exams, prefs.model_copy(update={'multi_exam_mode': mode}), rho, f, today, used)):
             out.append({'key': 'switch_mode', 'mode': mode, 'apply': {'prefs': {'multi_exam_mode': mode}}})
     # Consigliata [D]: più tempo se basta ≤ 20% di una giornata tipica, altrimenti l'appello successivo, altrimenti alleggerire.
     typical = sum(base.cap(d) for d in study_days) / len(study_days) if study_days else 0
@@ -866,7 +868,7 @@ def _decision(ev, exams, prefs, rho, f, state, today, day) -> dict | None:
         deficit = _deficit(ev, eid)
         d = dismissed.get(str(eid))
         if d and d['week'] == _monday(today).isoformat() and deficit <= 1.2 * d['deficit']: continue
-        opts = options(exams, prefs, rho, f, today, eid)
+        opts = options(exams, prefs, rho, f, today, eid, ev.used)
         return {'kind': 'infeasible', 'exam_id': eid, 'exam': t.exam.title, 'deficit_minutes': round(deficit), 'options': opts}
     # Unità bloccata: suggerita e mai avanzata per 3 giorni.
     stuck = state.setdefault('stuck', {})

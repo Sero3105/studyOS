@@ -82,7 +82,8 @@ def forecast(user: User, db: Session, days: int = 60, today: date | None = None)
     logs = _logs(user.id, db, today)
     pace = sp.pace_factors([u for e in exams for u in e.units], logs, prefs, sp.RECALL[prefs.recall_share])
     f = {s: v[0] for s, v in pace.items()}
-    return sp.forecast(sp.evaluate(exams, prefs, rho, f, today), f, today, days, logs)
+    used = sum(s.minutes for s in logs if s.day == today)
+    return sp.forecast(sp.evaluate(exams, prefs, rho, f, today, used), f, today, days)
 
 
 def start_exam(exam_id: int, data: ExamPlanUpdate, user: User, db: Session, today: date | None = None) -> Exam:
